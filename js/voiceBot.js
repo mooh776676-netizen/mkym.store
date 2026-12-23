@@ -1,0 +1,1 @@
+export function initVoiceBot(onText){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech)return;const rec=new Speech();rec.lang='ar-SA';rec.onresult=e=>onText(e.results[0][0].transcript);document.querySelector('#robotBtn').addEventListener('dblclick',()=>rec.start())}

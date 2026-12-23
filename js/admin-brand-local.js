@@ -1,0 +1,8 @@
+const localHost=location.hostname==='127.0.0.1'||location.hostname==='localhost';
+if(localHost){
+  const key='mkym_admin_local_demo';
+  const read=()=>{try{return JSON.parse(localStorage.getItem(key))||{products:[],brands:[]}}catch{return {products:[],brands:[]}}};
+  const setup=()=>{const input=document.querySelector('#brandLogo');if(!input||input.dataset.fileReady)return;input.type='file';input.accept='image/*';input.dataset.fileReady='1';const preview=document.createElement('img');preview.alt='معاينة شعار البرند';preview.className='brand-logo-preview';preview.style.cssText='width:64px;height:64px;border-radius:50%;object-fit:cover;display:none';input.after(preview);input.onchange=()=>{const file=input.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{preview.src=reader.result;preview.style.display='block'};reader.readAsDataURL(file)}};
+  document.addEventListener('submit',event=>{if(event.target?.id!=='brandForm')return;const input=document.querySelector('#brandLogo'),preview=document.querySelector('.brand-logo-preview');event.preventDefault();event.stopImmediatePropagation();const data=read(),file=input?.files?.[0];const save=logo=>{data.brands=data.brands||[];data.brands.push({id:`brand-${Date.now()}`,name:document.querySelector('#brandName').value.trim(),logo_path:logo||''});localStorage.setItem(key,JSON.stringify(data));event.target.reset();if(preview)preview.style.display='none';alert('تم حفظ البرند محلياً')};if(file){const reader=new FileReader();reader.onload=()=>save(reader.result);reader.readAsDataURL(file)}else save('')},true);
+  new MutationObserver(setup).observe(document.body,{childList:true,subtree:true});setTimeout(setup,300);
+}
