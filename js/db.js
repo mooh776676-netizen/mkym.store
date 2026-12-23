@@ -1,14 +1,206 @@
-import {supabase} from './supabaseClient.js';
-const report=(table,error)=>{console.error(`[MKYM/Supabase] تعذر تحميل ${table}.`,error);return {data:[],error}};
-const first=(row,...keys)=>keys.map(key=>row?.[key]).find(value=>value!==undefined&&value!==null&&value!=='');
-const sortNewest=rows=>[...rows].sort((a,b)=>new Date(b.created_at||b.updated_at||0)-new Date(a.created_at||a.updated_at||0));
-export function mapProduct(row={}){const relation=Array.isArray(row.brands)?row.brands[0]:row.brands;return {...row,id:first(row,'id','product_id'),product_id:first(row,'product_id','sku','id'),name:first(row,'name','product_name','title')||'',description:first(row,'description','details','body')||'',price:Number(first(row,'price','selling_price','regular_price')||0),sale_price:Number(first(row,'sale_price','discount_price','offer_price')||0),image_path:first(row,'image_path','image_url','image','photo_url')||'',category:first(row,'category','category_name','type')||'',category_id:first(row,'category_id','categoryId')||null,subcategory:first(row,'subcategory','subcategory_name')||'',brand_id:first(row,'brand_id','brandId')||relation?.id||null,brand:first(row,'brand','brand_name')||relation?.name||'',created_at:first(row,'created_at','updated_at')||null,is_trending:Boolean(first(row,'is_trending','trending','isTrending')||false),is_out_of_stock:Boolean(first(row,'is_out_of_stock','out_of_stock','isOutOfStock')||false),colors:Array.isArray(row.colors)?row.colors:[],sizes:Array.isArray(row.sizes)?row.sizes:[],attributes:Array.isArray(row.attributes)?row.attributes:[],images:Array.isArray(row.images)?row.images.filter(Boolean):[]}}
-export async function getProducts(){const result=await supabase.from('products').select('*');if(result.error)return report('products',result.error);return {data:sortNewest((result.data||[]).filter(row=>row.is_active===undefined||row.is_active!==false).map(mapProduct)),error:null}}
-export async function getBrands(){const {data,error}=await supabase.from('brands').select('*');if(error)return report('brands',error);return {data:(data||[]).map(row=>({...row,logo_path:first(row,'logo_path','logo_url','image_url','image')||''})).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')),error:null}}
-export async function getReviews(){const {data,error}=await supabase.from('reviews').select('*');if(error)return report('reviews',error);return {data:sortNewest(data||[]),error:null}}
-export async function getSettings(){const {data,error}=await supabase.from('store_settings').select('*');if(error)return report('store_settings',error);return {data:Object.fromEntries((data||[]).map(x=>[x.key,x.value])),error:null}}
-export async function getCategories(){const {data,error}=await supabase.from('categories').select('*');if(error)return report('categories',error);return {data:(data||[]).map(row=>({...row,parent_id:first(row,'parent_id','parentId')||null})).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar')),error:null}}
-export async function logOrder(order){return supabase.from('orders_log').insert(order)}
-export async function uploadImage(file,bucket='products'){const ext=file.type.includes('png')?'png':'webp';const path=`${crypto.randomUUID()}.${ext}`;const {error}=await supabase.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl}
-export const normalizeArabic=value=>String(value??'').trim().normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[إأآا]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' ').toLowerCase();
-export const normalizeArabicDb=value=>String(value??'').trim().normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[\u0625\u0623\u0622\u0627]/g,'\u0627').replace(/\u0649/g,'\u064A').replace(/\u0624/g,'\u0648').replace(/\u0626/g,'\u064A').replace(/\u0640/g,'').replace(/\s+/g,' ').toLowerCase();
+import { supabase } from './supabaseClient.js';
+import { DEFAULT_EXCHANGE_RATE } from './config.js';
+
+const report = (table, error) => {
+  console.error(`[MKYM/Supabase] تعذر تحميل ${table}.`, error);
+  return { data: [], error };
+};
+
+const first = (row, ...keys) =>
+  keys.map(key => row?.[key]).find(value => value !== undefined && value !== null && value !== '');
+
+const sortNewest = rows =>
+  [...rows].sort((a, b) =>
+    new Date(b.created_at || b.updated_at || 0).getTime() - new Date(a.created_at || a.updated_at || 0).getTime()
+    || Number(b.id || 0) - Number(a.id || 0)
+  );
+
+export function normalizeImages(row = {}) {
+  const arr = Array.isArray(row.images) ? row.images.filter(Boolean).map(String) : [];
+  const cover = first(row, 'image_url', 'image_path', 'image', 'photo_url') || '';
+  const merged = [cover, ...arr].filter(Boolean);
+  const unique = [...new Set(merged)].slice(0, 6);
+  return { cover: unique[0] || '', gallery: unique };
+}
+
+export function mapProduct(row = {}) {
+  const relation = Array.isArray(row.brands) ? row.brands[0] : row.brands;
+  const { cover, gallery } = normalizeImages(row);
+  const price = Number(first(row, 'price', 'selling_price', 'regular_price') || 0);
+  const rawSale = Number(first(row, 'sale_price', 'discount_price', 'offer_price') || 0);
+  const sale_price = rawSale > 0 && rawSale < price ? rawSale : 0;
+  return {
+    ...row,
+    id: first(row, 'id', 'product_id'),
+    product_id: first(row, 'product_id', 'sku', 'id'),
+    name: String(first(row, 'name', 'product_name', 'title') || '').trim(),
+    description: String(first(row, 'description', 'details', 'body') || ''),
+    price,
+    sale_price,
+    image_url: cover,
+    image_path: cover,
+    images: gallery,
+    category: String(first(row, 'category', 'category_name', 'type') || '').trim(),
+    category_id: first(row, 'category_id', 'categoryId') ?? null,
+    subcategory: String(first(row, 'subcategory', 'subcategory_name') || '').trim(),
+    brand_id: first(row, 'brand_id', 'brandId') ?? relation?.id ?? null,
+    brand: String(first(row, 'brand', 'brand_name') || relation?.name || '').trim(),
+    store_id: first(row, 'store_id', 'storeId') ?? 1,
+    created_at: first(row, 'created_at', 'updated_at') || null,
+    is_trending: Boolean(row.is_trending || row.trending),
+    is_out_of_stock: Boolean(row.is_out_of_stock || row.out_of_stock),
+    is_active: row.is_active === undefined ? true : Boolean(row.is_active),
+    colors: Array.isArray(row.colors) ? row.colors : [],
+    sizes: Array.isArray(row.sizes) ? row.sizes : [],
+    attributes: Array.isArray(row.attributes) ? row.attributes : []
+  };
+}
+
+export async function getProducts() {
+  const result = await supabase.from('products').select('id,product_id,sku,name,description,category,category_id,subcategory,brand,brand_id,store_id,price,sale_price,old_price,image_url,image_path,image,images,colors,sizes,attributes,is_trending,trending,is_out_of_stock,out_of_stock,is_active,sort_order,rating,created_at');
+  if (result.error) return report('products', result.error);
+  return {
+    data: sortNewest((result.data || []).filter(row => row.is_active !== false).map(mapProduct)),
+    error: null
+  };
+}
+
+export async function getBrands() {
+  const { data, error } = await supabase.from('brands').select('*');
+  if (error) return report('brands', error);
+  return {
+    data: (data || [])
+      .map(row => ({
+        ...row,
+        name: String(row.name || '').trim(),
+        logo_url: first(row, 'logo_url', 'logo_path', 'image_url', 'image') || '',
+        logo_path: first(row, 'logo_url', 'logo_path', 'image_url', 'image') || ''
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar')),
+    error: null
+  };
+}
+
+export async function getReviews() {
+  const { data, error } = await supabase.from('reviews').select('*');
+  if (error) return report('reviews', error);
+  return { data: sortNewest(data || []), error: null };
+}
+
+export async function getSettings() {
+  const [settingsRes, rateRes] = await Promise.all([
+    supabase.from('store_settings').select('*'),
+    supabase.from('exchange_rates').select('*')
+  ]);
+  const settings = {};
+  if (!settingsRes.error && Array.isArray(settingsRes.data) && settingsRes.data.length) {
+    const firstRow = settingsRes.data[0];
+    if ('key' in firstRow && 'value' in firstRow) {
+      settingsRes.data.forEach(x => { settings[x.key] = x.value; });
+    } else {
+      Object.assign(settings, firstRow);
+    }
+  }
+  if (!rateRes.error && Array.isArray(rateRes.data)) {
+    const sar = rateRes.data.find(r => String(r.id).toLowerCase() === 'sar');
+    if (sar && Number(sar.sar_to_yer) > 0) {
+      settings.exchange_rate = Number(sar.sar_to_yer);
+    }
+  }
+  if (!Number(settings.exchange_rate) || Number(settings.exchange_rate) <= 0) {
+    settings.exchange_rate = DEFAULT_EXCHANGE_RATE;
+  }
+  settings.orders_whatsapp = '967776676326';
+  return { data: settings, error: settingsRes.error || null };
+}
+
+export async function getCategories() {
+  const { data, error } = await supabase.from('categories').select('*');
+  if (error) return report('categories', error);
+  return {
+    data: (data || [])
+      .map(row => ({
+        ...row,
+        name: String(row.name || '').trim(),
+        parent_id: first(row, 'parent_id', 'parentId') ?? null
+      }))
+      .sort((a, b) => (Number(a.sort_order || 0) - Number(b.sort_order || 0)) || a.name.localeCompare(b.name, 'ar')),
+    error: null
+  };
+}
+
+export async function getPromoCards() {
+  const { data, error } = await supabase.from('promo_cards').select('*');
+  if (error) return { data: [], error };
+  return {
+    data: (data || [])
+      .filter(p => p.is_active !== false)
+      .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)),
+    error: null
+  };
+}
+
+export async function logOrder(order) {
+  return supabase.from('orders_log').insert(order);
+}
+
+export async function compressImage(file, maxSize = 1200, quality = 0.82) {
+  if (!file || !file.type?.startsWith('image/')) return file;
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => resolve(blob || file), 'image/webp', quality);
+      };
+      img.onerror = () => resolve(file);
+      img.src = reader.result;
+    };
+    reader.onerror = () => resolve(file);
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadImage(file, bucket = 'products') {
+  const compressed = await compressImage(file);
+  const contentType = compressed?.type || file.type || 'image/webp';
+  const ext = contentType.includes('png') ? 'png' : contentType.includes('jpeg') ? 'jpg' : 'webp';
+  const path = `${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from(bucket).upload(path, compressed, { contentType, upsert: false });
+  if (error) {
+    if (bucket !== 'images' && bucket !== 'products') {
+      const fallback = await supabase.storage.from('products').upload(path, compressed, { contentType, upsert: false });
+      if (!fallback.error) {
+        return supabase.storage.from('products').getPublicUrl(path).data.publicUrl;
+      }
+    }
+    if (bucket === 'products') {
+      const fallback = await supabase.storage.from('images').upload(path, compressed, { contentType, upsert: false });
+      if (!fallback.error) {
+        return supabase.storage.from('images').getPublicUrl(path).data.publicUrl;
+      }
+    }
+    throw error;
+  }
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+}
+
+export const normalizeArabic = value =>
+  String(value ?? '')
+    .trim()
+    .normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[إأآا]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/ـ/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+export const normalizeArabicDb = normalizeArabic;

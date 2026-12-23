@@ -1,1 +1,100 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MKYM - الإدارة</title><link rel="icon" href="mkym-logo.jpeg?v=20261223j"><link rel="stylesheet" href="css/theme.css?v=20261223j"><link rel="stylesheet" href="css/admin.css?v=20261223j"></head><body><main id="adminApp"><section id="loginView" class="login-card"><h1>MKYM store</h1><p>دخول المالك</p><form id="loginForm"><input id="email" type="email" required placeholder="البريد الإلكتروني"><input id="password" type="password" required placeholder="كلمة المرور"><button class="gold-btn full">دخول آمن</button></form><p id="loginMessage" class="error"></p></section><section id="dashboard" class="hidden"><header class="admin-head"><div><h1>لوحة التحكم</h1><p id="adminEmail"></p></div><button id="logoutBtn" class="ghost-btn">تسجيل الخروج</button></header><nav class="tabs"><button data-tab="products">المنتجات</button><button data-tab="brands">البراندات</button><button data-tab="reviews">آراء العملاء</button><button data-tab="settings">الإعدادات</button></nav><section id="productsTab" class="tab-panel"><div class="toolbar"><input id="adminSearch" placeholder="بحث بالاسم أو الرقم أو البرند"><button id="newProduct" class="gold-btn">+ منتج جديد</button></div><div id="productTable"></div></section><section id="brandsTab" class="tab-panel hidden"><h2>البراندات</h2><form id="brandForm" class="inline-form"><input id="brandName" placeholder="اسم البراند" required><input id="brandLogo" type="file" accept="image/*" aria-label="رفع شعار البرند"><button class="gold-btn">إضافة</button></form><div id="brandTable"></div></section><section id="reviewsTab" class="tab-panel hidden"><h2>آراء العملاء</h2><form id="reviewForm" class="inline-form"><input id="reviewName" placeholder="اسم العميل" required><input id="reviewText" placeholder="نص الرأي" required><button class="gold-btn">إضافة</button></form><div id="reviewTable"></div></section><section id="settingsTab" class="tab-panel hidden"><h2>الإعدادات العامة</h2><form id="settingsForm" class="settings-form"><label>واتساب المخزون<input id="inventoryWhatsapp" placeholder="967..."></label><label>سعر الصرف<input id="exchangeRate" type="number" min="1"></label><button class="gold-btn">حفظ</button></form></section></section></main><script type="module" src="js/admin.js?v=20261223j"></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MKYM store - لوحة التحكم</title>
+  <link rel="icon" href="mkym-logo.jpeg?v=20261224a">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/theme.css?v=20261224a">
+  <link rel="stylesheet" href="css/admin.css?v=20261224a">
+</head>
+<body>
+  <main id="adminApp">
+    <section id="loginView" class="login-card">
+      <img src="mkym-logo.jpeg" alt="MKYM store" class="login-logo">
+      <h1>MKYM store</h1>
+      <p>دخول لوحة التحكم الحية (Supabase)</p>
+      <form id="loginForm">
+        <input id="email" type="email" autocomplete="username" required placeholder="البريد الإلكتروني" value="storemkym@gmail.com">
+        <input id="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور">
+        <button class="gold-btn full" type="submit">دخول آمن</button>
+      </form>
+      <p id="loginMessage" class="error" role="status"></p>
+      <a class="back-store-link" href="index.html">← العودة إلى المتجر</a>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <header class="admin-head">
+        <div class="admin-brand">
+          <img src="mkym-logo.jpeg" alt="MKYM store">
+          <div>
+            <h1>لوحة تحكم MKYM</h1>
+            <p id="adminMeta"></p>
+          </div>
+        </div>
+        <div class="admin-head-actions">
+          <span class="live-badge">● متصل مباشرة بـ Supabase</span>
+          <button id="adminThemeBtn" class="ghost-btn" type="button">مظهر</button>
+          <a href="index.html" class="ghost-btn" target="_blank" rel="noopener">عرض المتجر</a>
+          <button id="logoutBtn" class="ghost-btn danger-btn" type="button">تسجيل الخروج</button>
+        </div>
+      </header>
+
+      <!-- Unified Dropdown Workflow: اختر العملية → النوع -->
+      <section class="workflow-bar" aria-label="سير العمل الموحد">
+        <label class="workflow-field">
+          <span>اختر العملية</span>
+          <select id="operationSelect">
+            <option value="manage">عرض وإدارة</option>
+            <option value="add">إضافة جديد</option>
+            <option value="edit">تعديل عنصر</option>
+            <option value="delete">حذف عنصر</option>
+          </select>
+        </label>
+
+        <label class="workflow-field">
+          <span>النوع</span>
+          <select id="entitySelect">
+            <option value="products">المنتجات (192+)</option>
+            <option value="brands">البرندات</option>
+            <option value="categories">الأقسام (رئيسي / فرعي)</option>
+            <option value="promo_cards">الكروت المتقلبة (البنر)</option>
+            <option value="reviews">آراء العملاء</option>
+            <option value="merchants">التجار والموردون</option>
+            <option value="stores">المتاجر</option>
+            <option value="product_requests">طلبات المنتجات</option>
+            <option value="orders_log">سجل الطلبات</option>
+            <option value="settings">الإعدادات وسعر الصرف (140)</option>
+          </select>
+        </label>
+
+        <div class="workflow-actions">
+          <button id="runWorkflowBtn" class="gold-btn" type="button">تنفيذ</button>
+          <button id="refreshLiveBtn" class="ghost-btn" type="button">تحديث البيانات</button>
+        </div>
+      </section>
+
+      <div id="adminStatus" class="status-banner hidden" role="status"></div>
+
+      <section id="toolbarBar" class="toolbar">
+        <input id="adminSearch" type="search" placeholder="ابحث بالاسم أو الرقم (ID) أو البرند أو القسم...">
+        <span id="tableCount" class="count-chip"></span>
+      </section>
+
+      <section id="workspace" class="workspace-card"></section>
+    </section>
+  </main>
+
+  <div id="adminModal" class="admin-modal hidden" role="dialog" aria-modal="true">
+    <div class="admin-modal-box">
+      <button id="adminModalClose" class="modal-close" type="button" aria-label="إغلاق">×</button>
+      <div id="adminModalBody"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/admin.js?v=20261224a"></script>
+</body>
+</html>
