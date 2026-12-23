@@ -1,5 +1,5 @@
-const localHost=location.hostname==='127.0.0.1'||location.hostname==='localhost';
-if(localHost){
+const localHost=location.hostname==='127.0.0.1'||location.hostname==='localhost';const localDemoActive=()=>localHost&&sessionStorage.getItem('mkym_admin_demo_mode')==='1';
+if(localDemoActive()){
   const key='mkym_admin_local_demo';
   const read=()=>{try{return JSON.parse(localStorage.getItem(key))||{products:[],brands:[]}}catch{return {products:[],brands:[]}}};
   const setup=()=>{const input=document.querySelector('#brandLogo');if(!input||input.dataset.fileReady)return;input.type='file';input.accept='image/*';input.dataset.fileReady='1';const preview=document.createElement('img');preview.alt='معاينة شعار البرند';preview.className='brand-logo-preview';preview.style.cssText='width:64px;height:64px;border-radius:50%;object-fit:cover;display:none';input.after(preview);input.onchange=()=>{const file=input.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{preview.src=reader.result;preview.style.display='block'};reader.readAsDataURL(file)}};
