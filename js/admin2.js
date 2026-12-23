@@ -1,7 +1,7 @@
 import {supabase} from './supabaseClient.js';
 import {uploadImage} from './db.js';
 const $=s=>document.querySelector(s);let products=[],brands=[],reviews=[],categories=[];
-const style=document.createElement('link');style.rel='stylesheet';style.href='css/admin-enhancements.css';document.head.append(style);
+const style=document.createElement('link');style.rel='stylesheet';style.href='css/admin-enhancements.css?v=20261223j';document.head.append(style);
 async function isAdmin(){const {data}=await supabase.rpc('is_admin');return data===true}
 async function load(){const [p,b,r,c]=await Promise.all([supabase.from('products').select('*').order('id',{ascending:false}),supabase.from('brands').select('*').order('name'),supabase.from('reviews').select('*').order('created_at',{ascending:false}),supabase.from('categories').select('*').order('name')]);products=p.data||[];brands=b.data||[];reviews=r.data||[];categories=c.data||[];draw()}
 function modal(content){const old=$('#adminModal');if(old)old.remove();const el=document.createElement('div');el.id='adminModal';el.className='admin-modal';el.innerHTML=`<div class="admin-modal-box"><button class="modal-close" data-admin-close>×</button>${content}</div>`;document.body.append(el);el.addEventListener('click',e=>{if(e.target===el||e.target.closest('[data-admin-close]'))el.remove()});return el}
