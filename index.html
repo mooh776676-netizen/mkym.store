@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="MKYM store - متجر أنيق للهدايا والعطور والإكسسوارات">
+  <title>MKYM store</title><link rel="icon" href="mkym-logo.jpeg?v=20261223b">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/theme.css?v=20261223d"><link rel="stylesheet" href="css/store.css?v=20261223d"><link rel="stylesheet" href="css/updates.css?v=20261223d"><link rel="stylesheet" href="css/ux-enhancements.css?v=20261223d">
+</head>
+<body>
+  <header class="site-header"><a class="brand" href="https://wa.me/967776676326" target="_blank" rel="noopener"><img src="mkym-logo.jpeg" alt="MKYM store"><span>MKYM store</span></a>
+    <div class="header-actions"><button id="socialBtn" class="icon-btn" aria-label="التواصل"><img src="social-about-icon.jpeg" alt="التواصل"></button><button id="wishlistBtn" class="icon-btn" aria-label="المفضلة">♡<i id="wishCount">0</i></button><button id="themeBtn" class="icon-btn" aria-label="تغيير المظهر">ثيم</button><button id="cartBtn" class="icon-btn" aria-label="السلة">سلة<i id="cartCount">0</i></button></div>
+    <div id="socialPopover" class="popover hidden"><a href="https://instagram.com/mkym.store" target="_blank">Instagram</a><a href="https://snapchat.com/add/mkym.store" target="_blank">Snapchat</a><a href="https://www.facebook.com/share/1eKfVBnavd/" target="_blank">Facebook</a><a href="mailto:storemkym@gmail.com">storemkym@gmail.com</a><a href="https://wa.me/967776676326" target="_blank">+967 776 676 326</a></div>
+    <div id="currencySwitch" class="currency-switch" aria-label="اختيار العملة"><button data-currency="YER" class="active">ر.ي</button><button data-currency="SAR">ر.س</button></div>
+  </header>
+  <main>
+    <section class="hero"><div id="promoCard" class="promo-card"><button id="prevPromo" class="edge-arrow">‹</button><div><small id="promoKicker">عرض خاص</small><h1 id="promoTitle">اكتشف اختيارات MKYM</h1><p id="promoText">أناقة تليق بلحظتك</p><button id="promoAction" class="gold-btn">اكتشف الآن</button></div><button id="nextPromo" class="edge-arrow">›</button></div></section>
+    <section class="search-wrap"><input id="searchInput" type="search" placeholder="ابحث باسم المنتج أو الرقم أو البراند..." aria-label="بحث المنتجات"></section>
+    <nav id="filters" class="filters" aria-label="تصنيف المنتجات"><button class="active" data-filter="all">الكل</button><button data-filter="products">المنتجات</button><button data-filter="trending">ترند اليوم</button><button data-filter="sale">العروض</button><button data-filter="brands">البرندات</button><button data-filter="gift">نسّق هديتك</button><button data-filter="عطور">العطور</button><button data-filter="إكسسوارات">الساعات والإكسسوارات</button><button data-filter="ملابس">الملابس</button><button data-filter="هدايا">الهدايا</button></nav>
+    <div id="brandRail" class="brand-rail hidden"></div><div id="categoryPanel" class="category-panel"></div>
+    <section id="trendingSection" class="section"><div class="section-head"><h2>ترند اليوم</h2><div class="rail-controls"><button data-scroll="trendingRail">‹</button><button data-scroll="trendingRail">›</button></div></div><div id="trendingRail" class="product-rail"></div></section>
+    <section id="offersSection" class="section"><div class="section-head"><h2>العروض والتخفيضات</h2></div><div id="offersRail" class="product-rail"></div></section>
+    <section id="catalogSection" class="section"><div class="section-head"><h2 id="catalogTitle">المنتجات</h2><span id="resultCount"></span><button id="clearFilter" class="text-btn hidden">عرض الكل</button><label class="zoom">تصغير <input id="zoomSlider" type="range" min="180" max="300" value="220"> تكبير</label></div><div id="catalog" class="product-grid"></div></section>
+    <section id="builderSection" class="builder-card"><div><small>هدية مصممة لك</small><h2>نسّق هديتك بنفسك</h2><p>اختر القطع والزهور والتغليف والمناسبة.</p></div><button id="openGift" class="gold-btn">ابدأ التنسيق</button></section>
+  </main>
+  <div id="drawerShade" class="shade hidden"></div><aside id="cartDrawer" class="drawer"><div class="drawer-head"><h2>سلة المشتريات</h2><button data-close="cartDrawer">×</button></div><div id="cartItems"></div><div class="cart-total"><span>الإجمالي</span><b id="cartTotal">0 ر.ي</b></div><button id="checkoutBtn" class="gold-btn full">إتمام الطلب عبر واتساب</button></aside>
+  <div id="modal" class="modal hidden"><div class="modal-box"><button id="modalClose" class="modal-close">×</button><div id="modalContent"></div></div></div>
+  <button id="robotBtn" class="robot-btn" aria-label="المساعد الصوتي">مساعد</button><aside id="robotDrawer" class="robot-drawer"><div class="drawer-head"><h2>مساعد MKYM</h2><button id="robotClose">×</button></div><div id="chatLog" class="chat-log"><div class="bot-msg">مرحباً! اسألني عن المنتجات أو العروض أو التوصيل.</div></div><form id="chatForm"><input id="chatInput" placeholder="اكتب سؤالك..." autocomplete="off"><button>إرسال</button></form></aside>
+  <footer class="site-footer"><div class="footer-inner"><h2>من نحن — متجر MKYM store</h2><p>وجهتك الأولى للعطور الفاخرة، الساعات والإكسسوارات الأنيقة، الملابس العصرية، والهدايا المنسقة بعناية. نختار لك كل قطعة بذوق رفيع وجودة عالية، مع خدمة تنسيق الهدايا خطوة بخطوة وتوصيل سريع وتواصل مباشر عبر واتساب لنجعل تجربتك معنا أسهل وأرقى في كل مرة.</p><div class="footer-links"><a href="https://wa.me/967776676326" target="_blank" rel="noreferrer">واتساب</a><a href="https://instagram.com/mkym.store" target="_blank" rel="noreferrer">Instagram @mkym.store</a><a href="https://snapchat.com/add/mkym.store" target="_blank" rel="noreferrer">Snapchat @mkym.store</a><a href="https://www.facebook.com/share/1eKfVBnavd/" target="_blank" rel="noreferrer">Facebook</a><a href="mailto:storemkym@gmail.com">storemkym@gmail.com</a></div></div></footer>
+  <script type="module" src="js/store3.js?v=20261223d"></script>
+</body></html>
+<script>document.addEventListener('DOMContentLoaded',()=>{const theme=document.querySelector('#themeBtn');const cart=document.querySelector('#cartBtn');const robot=document.querySelector('#robotBtn');if(theme)theme.textContent=document.documentElement.dataset.theme==='dark'?'☼':'☾';if(cart)cart.childNodes[0].textContent='🛒';if(robot)robot.textContent='🤖'});</script>

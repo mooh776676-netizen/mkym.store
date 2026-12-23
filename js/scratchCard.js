@@ -1,0 +1,1 @@
+export async function claimScratchCard(){const key='mkym_scratch_claim';if(localStorage.getItem(key))return null;const discounts=[1,2,3,10],discount=discounts[Math.floor(Math.random()*discounts.length)];localStorage.setItem(key,JSON.stringify({discount,at:Date.now()}));return discount}
