@@ -1,4 +1,5 @@
 import './admin2.js';
+const adminFavicon=document.createElement('link');adminFavicon.rel='icon';adminFavicon.href='mkym-logo.png';document.head.append(adminFavicon);
 import './admin-local.js';
 import './admin-local-persist.js';
 import './admin-products.js';
