@@ -3,21 +3,13 @@ const brandRail = document.querySelector('#brandRail');
 const categoryPanel = () => document.querySelector('#categoryPanel');
 
 let categories = [];
-
-const ICONS = {
-  products: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>`,
-  trending: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5.5-5.5 4 4L20.5 6.5"/><path d="M15 6.5h5.5V12"/></svg>`,
-  sale: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5L5 19"/><circle cx="7.5" cy="7.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>`,
-  brands: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.8-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3z"/></svg>`,
-  gift: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5.5 12.5V20h13v-7.5M12 8.5V20"/><path d="M12 8.5c-1.8 0-3.5-1.2-3.5-2.6 0-1.1.8-1.9 1.8-1.9 1.1 0 1.7 1.3 1.7 4.5zm0 0c1.8 0 3.5-1.2 3.5-2.6 0-1.1-.8-1.9-1.8-1.9-1.1 0-1.7 1.3-1.7 4.5z"/></svg>`
-};
-
-const CIRCLE_ITEMS = [
-  ['products', 'المنتجات'],
-  ['trending', 'ترند اليوم'],
-  ['sale', 'العروض'],
-  ['brands', 'البرندات'],
-  ['gift', 'نسّق هديتك']
+let tabsConfig = [
+  { key: 'all', label: 'الكل', visible: true },
+  { key: 'products', label: 'المنتجات', visible: true },
+  { key: 'trending', label: 'ترند اليوم', visible: true },
+  { key: 'sale', label: 'العروض', visible: true },
+  { key: 'brands', label: 'البرندات', visible: true },
+  { key: 'gift', label: 'نسّق هديتك', visible: true }
 ];
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -26,9 +18,22 @@ function dispatch(filter) {
   document.dispatchEvent(new CustomEvent('catalog-filter', { detail: { filter } }));
 }
 
+function positionPill(activeBtn) {
+  const row = nav?.querySelector('.nav-all-row');
+  const pill = nav?.querySelector('.liquid-tab-pill');
+  if (!row || !pill || !activeBtn) return;
+  const rowRect = row.getBoundingClientRect();
+  const btnRect = activeBtn.getBoundingClientRect();
+  const left = btnRect.left - rowRect.left + row.scrollLeft;
+  pill.style.width = `${Math.max(40, btnRect.width)}px`;
+  pill.style.transform = `translate3d(${left}px, 0, 0)`;
+}
+
 function setActive(button) {
+  if (!button) return;
   nav?.querySelectorAll('[data-ux]').forEach(x => x.classList.remove('active'));
-  button?.classList.add('active');
+  button.classList.add('active');
+  requestAnimationFrame(() => positionPill(button));
 }
 
 function showCategories() {
@@ -72,50 +77,64 @@ function showCategories() {
 
 function install() {
   if (!nav) return;
+  const visibleTabs = (tabsConfig || []).filter(t => t && t.visible !== false);
+  const currentActive = nav.querySelector('[data-ux].active')?.dataset.ux || 'all';
   nav.innerHTML = `
-    <div class="nav-all-row">
-      <button type="button" class="nav-all-btn active" data-ux="all">الكل</button>
-    </div>
-    <div class="nav-circles-row">
-      ${CIRCLE_ITEMS.map(([key, label]) => `
-        <button type="button" class="nav-circle-btn" data-ux="${key}">
-          <span class="nav-circle-icon">${ICONS[key]}</span>
-          <span class="nav-circle-label">${label}</span>
-        </button>
+    <div class="nav-all-row" role="tablist">
+      <span class="liquid-tab-pill" aria-hidden="true"></span>
+      ${visibleTabs.map((t, i) => `
+        <button type="button" role="tab" class="liquid-tab-btn ${t.key === currentActive || (i === 0 && !visibleTabs.some(x => x.key === currentActive)) ? 'active' : ''}" data-ux="${esc(t.key)}">${esc(t.label)}</button>
       `).join('')}
     </div>
   `;
 
-  nav.addEventListener('click', event => {
-    const button = event.target.closest('[data-ux]');
-    if (!button) return;
-    setActive(button);
-    const action = button.dataset.ux;
-    const panel = categoryPanel();
-
-    if (action === 'brands') {
-      brandRail?.classList.remove('hidden');
-      panel?.classList.remove('expanded');
-      dispatch('brands');
-    } else if (action === 'gift') {
-      brandRail?.classList.add('hidden');
-      panel?.classList.remove('expanded');
-      document.querySelector('#openGift')?.click();
-    } else if (action === 'products') {
-      brandRail?.classList.add('hidden');
-      if (panel?.classList.contains('expanded')) {
-        panel.classList.remove('expanded');
-      } else {
-        showCategories();
-      }
-      dispatch('products');
-    } else {
-      brandRail?.classList.add('hidden');
-      panel?.classList.remove('expanded');
-      dispatch(action);
-    }
+  requestAnimationFrame(() => {
+    const active = nav.querySelector('[data-ux].active') || nav.querySelector('[data-ux]');
+    if (active) positionPill(active);
   });
 }
+
+nav?.addEventListener('click', event => {
+  const button = event.target.closest('[data-ux]');
+  if (!button) return;
+  setActive(button);
+  const action = button.dataset.ux;
+  const panel = categoryPanel();
+
+  if (action === 'brands') {
+    brandRail?.classList.remove('hidden');
+    panel?.classList.remove('expanded');
+    dispatch('brands');
+  } else if (action === 'gift') {
+    brandRail?.classList.add('hidden');
+    panel?.classList.remove('expanded');
+    document.querySelector('#openGift')?.click();
+  } else if (action === 'products') {
+    brandRail?.classList.add('hidden');
+    if (panel?.classList.contains('expanded')) {
+      panel.classList.remove('expanded');
+    } else {
+      showCategories();
+    }
+    dispatch('products');
+  } else {
+    brandRail?.classList.add('hidden');
+    panel?.classList.remove('expanded');
+    dispatch(action);
+  }
+});
+
+window.addEventListener('resize', () => {
+  const active = nav?.querySelector('[data-ux].active');
+  if (active) positionPill(active);
+}, { passive: true });
+
+document.addEventListener('site-config-tabs', event => {
+  if (Array.isArray(event.detail) && event.detail.length) {
+    tabsConfig = event.detail;
+    install();
+  }
+});
 
 document.addEventListener('brand-data', event => {
   const list = event.detail || [];

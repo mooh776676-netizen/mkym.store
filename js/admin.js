@@ -1,6 +1,14 @@
 import { supabase } from './supabaseClient.js';
-import { uploadImage } from './db.js';
+import { uploadImage, isVideoUrl } from './db.js';
 import { ADMIN_EMAIL, DEFAULT_EXCHANGE_RATE, STORE } from './config.js';
+import { DEFAULT_SITE_CONFIG, loadSiteConfig, saveSiteConfig } from './siteConfig.js';
+import {
+  renderAppearanceView,
+  renderAnimationsView,
+  renderBundlesView,
+  renderDeliveryView,
+  renderPaymentsView
+} from './admin-control.js';
 
 const $ = s => document.querySelector(s);
 const esc = x => String(x ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -21,7 +29,8 @@ const state = {
     product_requests: [],
     orders_log: [],
     store_settings: null,
-    exchange_rates: []
+    exchange_rates: [],
+    site_config: JSON.parse(JSON.stringify(DEFAULT_SITE_CONFIG))
   }
 };
 
@@ -30,11 +39,16 @@ const ENTITY_LABELS = {
   brands: 'البرندات',
   categories: 'الأقسام',
   promo_cards: 'الكروت المتقلبة',
+  appearance: 'الأزرار والمظهر والزجاج',
+  animations: 'الحركات والمؤثرات والـ Upsell',
+  bundles: 'الباقات الجاهزة',
+  delivery: 'رسوم التوصيل',
+  payments: 'المحافظ ونقاط الدفع',
   reviews: 'آراء العملاء',
   merchants: 'التجار والموردين',
   stores: 'المتاجر',
   product_requests: 'طلبات المنتجات',
-  orders_log: 'سجل الطلبات',
+  orders_log: 'سجل الطلبات والسندات',
   settings: 'الإعدادات وسعر الصرف'
 };
 
@@ -80,11 +94,34 @@ function clearAnyLocalDemoState() {
 }
 
 async function verifyAdminAccess(user) {
-  if (!user) return false;
-  if (String(user.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()) return true;
+  if (!user) return { ok: false, reason: 'لم يتم العثور على بيانات المستخدم بعد تسجيل الدخول.' };
+  if (String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+    return { ok: true, reason: '' };
+  }
   const { data, error } = await supabase.rpc('is_admin');
-  if (error) return false;
-  return data === true;
+  if (error) {
+    console.error('[MKYM/Admin] is_admin RPC error:', error);
+    return { ok: false, reason: `تعذر التحقق من صلاحية الإدارة (user_roles / is_admin): ${error.message}` };
+  }
+  return { ok: data === true, reason: data === true ? '' : 'ليس لديك صلاحية إدارة لهذا الحساب.' };
+}
+
+function formatAuthError(error) {
+  const msg = String(error?.message || error || '');
+  const low = msg.toLowerCase();
+  if (low.includes('invalid login credentials')) {
+    return 'بيانات الدخول غير صحيحة. تأكد من كلمة المرور لحساب storemkym@gmail.com أو أعد تعيينها من Supabase → Authentication → Users.';
+  }
+  if (low.includes('email not confirmed')) {
+    return 'البريد الإلكتروني غير مُفعّل في Supabase. افتح Authentication → Users واضغط Confirm email.';
+  }
+  if (low.includes('too many requests') || low.includes('rate limit')) {
+    return 'محاولات دخول متكررة، انتظر دقيقة ثم أعد المحاولة.';
+  }
+  if (low.includes('failed to fetch') || low.includes('network')) {
+    return 'تعذر الاتصال بخادم Supabase. تحقق من اتصال الإنترنت وأعد المحاولة.';
+  }
+  return `تعذر تسجيل الدخول: ${msg || 'خطأ غير معروف'}`;
 }
 
 async function fetchLiveTable(table, orderCol = 'id') {
@@ -134,9 +171,14 @@ async function loadAllLive() {
     global_discount_pct: 0
   };
   state.data.exchange_rates = exchangeRates;
+  state.data.site_config = await loadSiteConfig(state.data.store_settings);
+  state.data.promo_cards = (promos || []).filter(p => p.action !== '__mkym_config__');
 
   const opt = $('#entitySelect option[value="products"]');
   if (opt) opt.textContent = `المنتجات (${products.length})`;
+  if (state.user) {
+    $('#adminMeta').textContent = `${state.user.email} · 1 ر.س = ${getSarRate()} ر.ي`;
+  }
 
   renderWorkspace();
   notify(`تم تحديث البيانات الحية (${products.length} منتج · ${brands.length} براند · ${categories.length} قسم)`, 'ok');
@@ -172,10 +214,20 @@ function wholesaleFor(p) {
 function renderWorkspace() {
   const q = ($('#adminSearch')?.value || '').trim().toLowerCase();
   const entity = state.entity;
-  const showToolbar = !['settings'].includes(entity);
+  const showToolbar = !['settings', 'appearance', 'animations', 'bundles', 'delivery', 'payments'].includes(entity);
   $('#toolbarBar').classList.toggle('hidden', !showToolbar);
 
+  document.querySelectorAll('#adminQuickTabs .qtab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.qentity === entity);
+  });
+
   const box = $('#workspace');
+  const onSaved = nextCfg => { state.data.site_config = nextCfg; };
+  if (entity === 'appearance') return renderAppearanceView(box, state.data.site_config, notify, onSaved);
+  if (entity === 'animations') return renderAnimationsView(box, state.data.site_config, notify, onSaved);
+  if (entity === 'bundles') return renderBundlesView(box, state.data.site_config, state.data.products, notify, onSaved);
+  if (entity === 'delivery') return renderDeliveryView(box, state.data.site_config, notify, onSaved);
+  if (entity === 'payments') return renderPaymentsView(box, state.data.site_config, notify, onSaved);
   if (entity === 'settings') {
     renderSettingsView(box);
     return;
@@ -414,16 +466,33 @@ function renderOrdersTable(box, q) {
   $('#tableCount').textContent = `${rows.length} طلب`;
   box.innerHTML = `
     <table class="admin-table">
-      <thead><tr><th>ID</th><th>الإجمالي</th><th>التاريخ</th><th>إجراء</th></tr></thead>
+      <thead><tr><th>الفاتورة / ID</th><th>العميل / المحافظة</th><th>الإجمالي / الدفع</th><th>السند</th><th>الحالة</th><th>إجراء</th></tr></thead>
       <tbody>
-        ${rows.map(o => `
+        ${rows.map(o => {
+          const sum = (o.summary && typeof o.summary === 'object') ? o.summary : {};
+          const inv = o.invoice_number || sum.invoice_number || `#${o.id}`;
+          const cname = o.customer_name || sum.customer_name || '—';
+          const cphone = o.customer_phone || sum.customer_phone || '';
+          const gov = o.governorate || sum.governorate || '—';
+          const pay = o.payment_method || sum.payment_method || '—';
+          const receipt = o.receipt_url || sum.receipt_url || '';
+          const status = o.status || sum.status || 'قيد التحقق';
+          return `
           <tr>
-            <td>${esc(o.id)}</td>
-            <td>${esc(o.total || 0)} ر.ي</td>
-            <td>${esc((o.created_at || '').slice(0, 10))}</td>
+            <td><b>${esc(inv)}</b><br><small style="color:var(--muted)">${esc((o.created_at || '').slice(0, 10))}</small></td>
+            <td><b>${esc(cname)}</b>${cphone ? `<br><small>${esc(cphone)}</small>` : ''}<br><small style="color:var(--muted)">${esc(gov)}</small></td>
+            <td><b>${Number(o.total || 0).toLocaleString('en-US')} ر.ي</b><br><small style="color:var(--muted)">${esc(pay)}</small></td>
+            <td>${receipt ? `<a href="${esc(receipt)}" target="_blank" rel="noopener"><img class="order-receipt-thumb" src="${esc(receipt)}" alt="سند"></a>` : '—'}</td>
+            <td>
+              <select class="status-select" data-order-status="${esc(o.id)}">
+                <option value="قيد التحقق" ${status === 'قيد التحقق' ? 'selected' : ''}>قيد التحقق</option>
+                <option value="تم تأكيد التحويل" ${status === 'تم تأكيد التحويل' ? 'selected' : ''}>تم تأكيد التحويل</option>
+                <option value="مرفوض" ${status === 'مرفوض' ? 'selected' : ''}>مرفوض</option>
+              </select>
+            </td>
             <td><button type="button" class="row-btn danger" data-del="orders_log" data-id="${esc(o.id)}">حذف</button></td>
-          </tr>
-        `).join('') || '<tr><td colspan="4">لا توجد طلبات مسجلة.</td></tr>'}
+          </tr>`;
+        }).join('') || '<tr><td colspan="6">لا توجد طلبات مسجلة.</td></tr>'}
       </tbody>
     </table>
   `;
@@ -431,12 +500,19 @@ function renderOrdersTable(box, q) {
 
 function renderSettingsView(box) {
   const s = state.data.store_settings || {};
+  const cfg = state.data.site_config || DEFAULT_SITE_CONFIG;
   const rate = getSarRate();
+  const wa = cfg.store?.ordersWhatsapp || s.orders_whatsapp || '967776676326';
+  const policies = Array.isArray(cfg.policies) ? cfg.policies : DEFAULT_SITE_CONFIG.policies;
+
   box.innerHTML = `
-    <h2 style="margin:0 0 12px;color:var(--navy)">الإعدادات العامة وسعر الصرف</h2>
+    <h2 style="margin:0 0 12px;color:var(--navy)">الإعدادات العامة وسعر الصرف والسياسات</h2>
     <form id="settingsSaveForm" class="settings-form">
-      <label>واتساب الطلبات (ثابت)
-        <input name="orders_whatsapp" value="967776676326" readonly>
+      <label>اسم المتجر
+        <input name="store_name" value="${esc(cfg.store?.name || STORE.name)}">
+      </label>
+      <label>واتساب الطلبات (الافتراضي: 967776676326)
+        <input name="orders_whatsapp" required value="${esc(wa)}">
       </label>
       <label>واتساب المخزون
         <input name="inventory_whatsapp" value="${esc(s.inventory_whatsapp || '')}" placeholder="967...">
@@ -447,6 +523,19 @@ function renderSettingsView(box) {
       <label>نسبة الخصم العام (%)
         <input name="global_discount_pct" type="number" min="0" max="90" value="${esc(s.global_discount_pct || 0)}">
       </label>
+      <div class="cfg-section" style="margin-top:10px">
+        <h3>بطاقات سياسة الطلب والتوصيل</h3>
+        ${policies.map((p, i) => `
+          <div class="list-item-card">
+            <div class="list-item-row">
+              <input name="pol_icon_${i}" value="${esc(p.icon || '✓')}" style="width:54px;text-align:center">
+              <input name="pol_title_${i}" value="${esc(p.title || '')}" style="flex:1" placeholder="عنوان السياسة">
+              <label style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" name="pol_act_${i}" ${p.active !== false ? 'checked' : ''}> ظاهرة</label>
+            </div>
+            <input name="pol_text_${i}" value="${esc(p.text || '')}" placeholder="النص المختصر">
+          </div>
+        `).join('')}
+      </div>
       <button type="submit" class="gold-btn">حفظ الإعدادات في Supabase</button>
     </form>
   `;
@@ -455,21 +544,36 @@ function renderSettingsView(box) {
     e.preventDefault();
     const fd = new FormData(e.target);
     const exchange_rate = Number(fd.get('exchange_rate') || DEFAULT_EXCHANGE_RATE);
+    const orders_whatsapp = String(fd.get('orders_whatsapp') || '967776676326').replace(/\D/g, '') || '967776676326';
     try {
-      const [r1, r2] = await Promise.all([
+      const nextCfg = JSON.parse(JSON.stringify(cfg));
+      nextCfg.store.name = String(fd.get('store_name') || STORE.name).trim();
+      nextCfg.store.ordersWhatsapp = orders_whatsapp;
+      nextCfg.store.exchangeRate = exchange_rate;
+      nextCfg.policies = policies.map((p, i) => ({
+        ...p,
+        icon: String(fd.get(`pol_icon_${i}`) || p.icon).trim(),
+        title: String(fd.get(`pol_title_${i}`) || p.title).trim(),
+        text: String(fd.get(`pol_text_${i}`) || p.text).trim(),
+        active: fd.has(`pol_act_${i}`)
+      }));
+
+      const [r1, r2, r3] = await Promise.all([
         supabase.from('store_settings').upsert({
           id: s.id || 1,
-          orders_whatsapp: '967776676326',
+          orders_whatsapp,
           inventory_whatsapp: String(fd.get('inventory_whatsapp') || '').trim() || null,
           exchange_rate,
           global_discount_pct: Number(fd.get('global_discount_pct') || 0),
           updated_at: new Date().toISOString()
         }),
-        supabase.from('exchange_rates').upsert({ id: 'sar', sar_to_yer: exchange_rate })
+        supabase.from('exchange_rates').upsert({ id: 'sar', sar_to_yer: exchange_rate }),
+        saveSiteConfig(nextCfg)
       ]);
       if (r1.error) throw r1.error;
       if (r2.error) throw r2.error;
-      notify('تم حفظ الإعدادات وسعر الصرف مباشرة في Supabase.', 'ok');
+      state.data.site_config = r3.config;
+      notify('تم حفظ الإعدادات وسعر الصرف والسياسات بنجاح.', 'ok');
       await loadAllLive();
     } catch (err) {
       notify(`خطأ في حفظ الإعدادات: ${err.message}`, 'err');
@@ -522,10 +626,10 @@ function openProductForm(item = null) {
       <label>الوصف<textarea name="description">${esc(item?.description || '')}</textarea></label>
 
       <div class="upload-box">
-        <label>رفع صور المنتج (من 1 إلى 6 صور — تُرفع مباشرة إلى Supabase Storage)
-          <input id="prodImagesInput" type="file" accept="image/*" multiple>
+        <label>رفع صور أو فيديو قصير للمنتج (1–6 ملفات — تُرفع مباشرة إلى Supabase Storage)
+          <input id="prodImagesInput" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple>
         </label>
-        <small style="color:var(--muted)">الصورة الأولى بإطار ذهبي هي صورة الغلاف (<code>image_url</code>)، ويتم حفظ المعرض الكامل في <code>images</code> (JSONB).</small>
+        <small style="color:var(--muted)">يمكنك رفع صور أو فيديو <code>.mp4 / .webm / .mov</code> (يُعرض مكتوماً تلقائياً). الملف الأول هو الغلاف.</small>
         <div id="prodGalleryPreview" class="upload-grid"></div>
       </div>
 
@@ -557,15 +661,21 @@ function openProductForm(item = null) {
       ...gallery.map((src, i) => ({ kind: 'url', src, i })),
       ...pendingFiles.map((f, i) => ({ kind: 'file', src: f.preview, i }))
     ].slice(0, 6);
-    el.innerHTML = all.map((entry, idx) => `
+    el.innerHTML = all.map((entry, idx) => {
+      const isVid = entry.kind === 'file'
+        ? Boolean(pendingFiles[entry.i]?.file?.type?.startsWith('video/'))
+        : isVideoUrl(entry.src);
+      return `
       <div class="upload-tile ${idx === 0 ? 'cover' : ''}">
-        <img src="${esc(entry.src)}" alt="">
+        ${isVid
+          ? `<video src="${esc(entry.src)}" muted autoplay loop playsinline style="width:100%;height:100%;object-fit:cover"></video>`
+          : `<img src="${esc(entry.src)}" alt="">`}
         <div class="upload-tile-actions">
           ${idx > 0 ? `<button type="button" data-make-cover="${entry.kind}:${entry.i}" title="تعيين كغلاف">★</button>` : '<span>غلاف</span>'}
           <button type="button" data-rm-img="${entry.kind}:${entry.i}" title="حذف">×</button>
         </div>
-      </div>
-    `).join('') || '<small style="color:var(--muted)">لم تُضف صور بعد.</small>';
+      </div>`;
+    }).join('') || '<small style="color:var(--muted)">لم تُضف صور أو فيديوهات بعد.</small>';
 
     el.querySelectorAll('[data-rm-img]').forEach(b => {
       b.onclick = () => {
@@ -740,12 +850,13 @@ function openSimpleForm(entity, item = null) {
       `
     },
     promo_cards: {
-      title: item ? 'تعديل الكارت المتقلب' : 'إضافة كارت متقلب',
-      fileField: { name: 'image_path', bucket: 'promo_cards', label: 'رفع صورة الكارت (اختياري)' },
+      title: item ? 'تعديل الكارت المتقلب / البنر' : 'إضافة كارت متقلب / بنر',
+      fileField: { name: 'image_path', bucket: 'banners', label: 'رفع صورة أو فيديو للبنر (.mp4 / .webm / .mov)', accept: 'image/*,video/mp4,video/webm,video/quicktime' },
       fields: `
         <label>العنوان الفرعي الصغير<input name="tag" value="${esc(item?.tag || '')}"></label>
         <label>العنوان الرئيسي *<input name="title" required value="${esc(item?.title || '')}"></label>
         <label>الوصف<input name="subtitle" value="${esc(item?.subtitle || '')}"></label>
+        <label>نص زر الدعوة للإجراء (CTA)<input name="cta_text" value="${esc(item?.cta_text || 'تسوّق الآن')}"></label>
         <label>الإجراء<select name="action">
           <option value="products" ${item?.action === 'products' ? 'selected' : ''}>المنتجات</option>
           <option value="trending" ${item?.action === 'trending' ? 'selected' : ''}>ترند اليوم</option>
@@ -755,6 +866,7 @@ function openSimpleForm(entity, item = null) {
         </select></label>
         <label>الترتيب<input name="sort_order" type="number" value="${esc(item?.sort_order ?? 0)}"></label>
         <div class="check-row"><label><input type="checkbox" name="is_active" ${item?.is_active !== false ? 'checked' : ''}> نشط</label></div>
+        <div id="promoLivePreview">${item?.image_path ? (isVideoUrl(item.image_path) ? `<video class="admin-video-preview" src="${esc(item.image_path)}" autoplay muted loop playsinline></video>` : `<img class="banner-preview" src="${esc(item.image_path)}" alt="">`) : ''}</div>
       `
     },
     reviews: {
@@ -792,10 +904,23 @@ function openSimpleForm(entity, item = null) {
     <h2>${cfg.title}</h2>
     <form id="simpleEditor" class="admin-editor">
       ${cfg.fields}
-      ${cfg.fileField ? `<label>${cfg.fileField.label}<input type="file" name="__upload" accept="image/*"></label>` : ''}
+      ${cfg.fileField ? `<label>${cfg.fileField.label}<input type="file" name="__upload" id="simpleUploadInput" accept="${cfg.fileField.accept || 'image/*'}"></label>` : ''}
       <button type="submit" class="gold-btn full">حفظ مباشرة في Supabase</button>
     </form>
   `);
+
+  const uploadInput = $('#simpleUploadInput');
+  if (uploadInput && entity === 'promo_cards') {
+    uploadInput.onchange = e => {
+      const f = e.target.files?.[0];
+      const pv = $('#promoLivePreview');
+      if (!f || !pv) return;
+      const url = URL.createObjectURL(f);
+      pv.innerHTML = f.type?.startsWith('video/')
+        ? `<video class="admin-video-preview" src="${url}" autoplay muted loop playsinline></video>`
+        : `<img class="banner-preview" src="${url}" alt="">`;
+    };
+  }
 
   $('#simpleEditor').onsubmit = async e => {
     e.preventDefault();
@@ -904,6 +1029,41 @@ function bindEvents() {
     state.entity = $('#entitySelect').value;
     renderWorkspace();
   };
+  $('#adminQuickTabs')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-qentity]');
+    if (!btn) return;
+    state.entity = btn.dataset.qentity;
+    if ($('#entitySelect')) $('#entitySelect').value = state.entity;
+    renderWorkspace();
+  });
+  document.addEventListener('change', async e => {
+    const sel = e.target.closest('[data-order-status]');
+    if (!sel) return;
+    const id = sel.dataset.orderStatus;
+    const nextStatus = sel.value;
+    const order = state.data.orders_log.find(o => String(o.id) === String(id));
+    if (!order) return;
+    const nextSummary = { ...(order.summary && typeof order.summary === 'object' ? order.summary : {}), status: nextStatus };
+    const { error } = await supabase.from('orders_log').update({ summary: nextSummary }).eq('id', order.id);
+    if (error) notify(`تعذر تحديث حالة الطلب: ${error.message}`, 'err');
+    else {
+      order.summary = nextSummary;
+      notify(`تم تحديث حالة الطلب إلى: ${nextStatus}`, 'ok');
+    }
+  });
+  const updateLoginProgress = () => {
+    const hasEmail = Boolean($('#email')?.value.trim().includes('@'));
+    const hasPass = Boolean($('#password')?.value.length >= 4);
+    const count = (hasEmail ? 1 : 0) + (hasPass ? 1 : 0);
+    $('#emailCheck')?.classList.toggle('ok', hasEmail);
+    $('#passwordCheck')?.classList.toggle('ok', hasPass);
+    if ($('#loginProgressCount')) $('#loginProgressCount').textContent = `${count}/2`;
+    if ($('#loginProgressFill')) $('#loginProgressFill').style.width = `${count * 50}%`;
+    if ($('#loginProgressLabel')) $('#loginProgressLabel').textContent = count === 2 ? 'جاهز للدخول الآمن' : 'جاهزية الدخول';
+  };
+  $('#email')?.addEventListener('input', updateLoginProgress);
+  $('#password')?.addEventListener('input', updateLoginProgress);
+  updateLoginProgress();
   $('#refreshLiveBtn').onclick = loadAllLive;
   $('#adminSearch').oninput = renderWorkspace;
   $('#logoutBtn').onclick = async () => {
@@ -912,24 +1072,58 @@ function bindEvents() {
     location.reload();
   };
 
+  $('#togglePasswordBtn')?.addEventListener('click', () => {
+    const pw = $('#password');
+    const btn = $('#togglePasswordBtn');
+    const show = pw.type === 'password';
+    pw.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'إخفاء' : 'إظهار';
+    btn.setAttribute('aria-pressed', String(show));
+  });
+
   $('#loginForm').onsubmit = async e => {
     e.preventDefault();
     clearAnyLocalDemoState();
-    $('#loginMessage').textContent = 'جارٍ التحقق من الصلاحيات...';
+    const msgEl = $('#loginMessage');
+    const submitBtn = $('#loginSubmitBtn') || e.target.querySelector('button[type="submit"]');
     const email = $('#email').value.trim();
     const password = $('#password').value;
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      $('#loginMessage').textContent = error.message;
-      return;
+
+    msgEl.className = 'ok-text';
+    msgEl.textContent = 'جارٍ التحقق من بيانات الدخول...';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span> جارٍ التحقق...';
     }
-    const ok = await verifyAdminAccess(data.user);
-    if (!ok) {
-      await supabase.auth.signOut();
-      $('#loginMessage').textContent = 'ليس لديك صلاحية إدارة.';
-      return;
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        console.error('[MKYM/Admin Auth]', { code: error.code, status: error.status, message: error.message });
+        msgEl.className = 'error';
+        msgEl.textContent = formatAuthError(error);
+        if (submitBtn) submitBtn.textContent = 'دخول آمن';
+        return;
+      }
+      const access = await verifyAdminAccess(data.user);
+      if (!access.ok) {
+        await supabase.auth.signOut();
+        msgEl.className = 'error';
+        msgEl.textContent = access.reason;
+        if (submitBtn) submitBtn.textContent = 'دخول آمن';
+        return;
+      }
+      msgEl.textContent = '';
+      if (submitBtn) submitBtn.textContent = '✓ تم الدخول';
+      showDashboard(data.user);
+    } catch (err) {
+      console.error('[MKYM/Admin Auth Unexpected]', err);
+      msgEl.className = 'error';
+      msgEl.textContent = formatAuthError(err);
+      if (submitBtn) submitBtn.textContent = 'دخول آمن';
+    } finally {
+      if (submitBtn && $('#dashboard')?.classList.contains('hidden')) submitBtn.disabled = false;
     }
-    showDashboard(data.user);
   };
 
   document.addEventListener('click', async e => {
@@ -943,7 +1137,24 @@ function bindEvents() {
     }
     const delBtn = e.target.closest('[data-del]');
     if (delBtn) {
-      await deleteRecord(delBtn.dataset.del, delBtn.dataset.id);
+      const entity = delBtn.dataset.del;
+      const id = delBtn.dataset.id;
+      if (state.data.site_config?.animations?.splitDelete !== false) {
+        const wrap = document.createElement('span');
+        wrap.className = 'split-delete';
+        wrap.innerHTML = `<button type="button" class="split-cancel">إلغاء</button><button type="button" class="split-confirm" data-confirm-del="${esc(entity)}" data-id="${esc(id)}">تأكيد</button>`;
+        wrap.querySelector('.split-cancel').onclick = () => wrap.replaceWith(delBtn);
+        delBtn.replaceWith(wrap);
+      } else {
+        await deleteRecord(entity, id);
+      }
+      return;
+    }
+    const confDel = e.target.closest('[data-confirm-del]');
+    if (confDel) {
+      const { error } = await supabase.from(confDel.dataset.confirmDel).delete().eq('id', confDel.dataset.id);
+      if (error) notify(`تعذر الحذف: ${error.message}`, 'err');
+      else { notify('تم الحذف بنجاح.', 'ok'); await loadAllLive(); }
       return;
     }
     const trendBtn = e.target.closest('[data-toggle-trend]');
@@ -970,14 +1181,24 @@ function bindEvents() {
 
 async function boot() {
   bindEvents();
-  const { data } = await supabase.auth.getSession();
-  if (data?.session?.user) {
-    const ok = await verifyAdminAccess(data.session.user);
-    if (ok) {
-      showDashboard(data.session.user);
-    } else {
-      await supabase.auth.signOut();
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      console.error('[MKYM/Admin getSession]', error);
+      return;
     }
+    if (data?.session?.user) {
+      const access = await verifyAdminAccess(data.session.user);
+      if (access.ok) {
+        showDashboard(data.session.user);
+      } else {
+        await supabase.auth.signOut();
+        $('#loginMessage').className = 'error';
+        $('#loginMessage').textContent = access.reason;
+      }
+    }
+  } catch (err) {
+    console.error('[MKYM/Admin boot]', err);
   }
 }
 

@@ -15,6 +15,11 @@ const sortNewest = rows =>
     || Number(b.id || 0) - Number(a.id || 0)
   );
 
+export function isVideoUrl(url = '') {
+  const s = String(url || '').toLowerCase();
+  return /\.(mp4|webm|mov|m4v)(\?|#|$)/.test(s) || s.startsWith('data:video/');
+}
+
 export function normalizeImages(row = {}) {
   const arr = Array.isArray(row.images) ? row.images.filter(Boolean).map(String) : [];
   const cover = first(row, 'image_url', 'image_path', 'image', 'photo_url') || '';
@@ -85,6 +90,26 @@ export async function getReviews() {
   const { data, error } = await supabase.from('reviews').select('*');
   if (error) return report('reviews', error);
   return { data: sortNewest(data || []), error: null };
+}
+
+export async function submitReview({ customer_name, body, rating }) {
+  const payload = {
+    customer_name: String(customer_name || 'عميل MKYM').trim(),
+    body: String(body || '').trim(),
+    rating: Number(rating || 5),
+    is_approved: false
+  };
+  const res = await supabase.from('reviews').insert(payload);
+  if (res.error) {
+    // Fallback if schema uses comment/source instead of body/is_approved
+    return supabase.from('reviews').insert({
+      customer_name: payload.customer_name,
+      comment: payload.body,
+      rating: payload.rating,
+      source: 'site'
+    });
+  }
+  return res;
 }
 
 export async function getSettings() {
@@ -166,28 +191,39 @@ export async function compressImage(file, maxSize = 1200, quality = 0.82) {
   });
 }
 
+async function tryUpload(bucket, path, payload, contentType) {
+  const { error } = await supabase.storage.from(bucket).upload(path, payload, { contentType, upsert: false });
+  if (error) return { url: null, error };
+  return { url: supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl, error: null };
+}
+
 export async function uploadImage(file, bucket = 'products') {
-  const compressed = await compressImage(file);
-  const contentType = compressed?.type || file.type || 'image/webp';
-  const ext = contentType.includes('png') ? 'png' : contentType.includes('jpeg') ? 'jpg' : 'webp';
-  const path = `${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, compressed, { contentType, upsert: false });
-  if (error) {
-    if (bucket !== 'images' && bucket !== 'products') {
-      const fallback = await supabase.storage.from('products').upload(path, compressed, { contentType, upsert: false });
-      if (!fallback.error) {
-        return supabase.storage.from('products').getPublicUrl(path).data.publicUrl;
-      }
-    }
-    if (bucket === 'products') {
-      const fallback = await supabase.storage.from('images').upload(path, compressed, { contentType, upsert: false });
-      if (!fallback.error) {
-        return supabase.storage.from('images').getPublicUrl(path).data.publicUrl;
-      }
-    }
-    throw error;
+  const isVideo = Boolean(file?.type?.startsWith('video/') || isVideoUrl(file?.name || ''));
+  const payload = isVideo ? file : await compressImage(file);
+  const rawName = String(file?.name || '').toLowerCase();
+  let contentType = payload?.type || file?.type || (isVideo ? 'video/mp4' : 'image/webp');
+  let ext = 'webp';
+  if (isVideo) {
+    if (contentType.includes('webm') || rawName.endsWith('.webm')) { ext = 'webm'; contentType = 'video/webm'; }
+    else if (contentType.includes('quicktime') || rawName.endsWith('.mov')) { ext = 'mov'; contentType = 'video/quicktime'; }
+    else { ext = 'mp4'; contentType = 'video/mp4'; }
+  } else {
+    ext = contentType.includes('png') ? 'png' : contentType.includes('jpeg') ? 'jpg' : 'webp';
   }
-  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+
+  const path = `${crypto.randomUUID()}.${ext}`;
+  const candidates = [...new Set([bucket, 'banners', 'promo_cards', 'products', 'images'])];
+  let lastError = null;
+  for (const target of candidates) {
+    const res = await tryUpload(target, path, payload, contentType);
+    if (res.url) return res.url;
+    lastError = res.error;
+  }
+  throw lastError || new Error('تعذر رفع الملف إلى Supabase Storage.');
+}
+
+export async function uploadMedia(file, bucket = 'banners') {
+  return uploadImage(file, bucket);
 }
 
 export const normalizeArabic = value =>

@@ -3,24 +3,41 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>MKYM store - لوحة التحكم</title>
-  <link rel="icon" href="mkym-logo.jpeg?v=20261224a">
+  <title>MKYM store - لوحة التحكم الكاملة</title>
+  <link rel="icon" href="mkym-logo.jpeg?v=20261225v4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/theme.css?v=20261224a">
-  <link rel="stylesheet" href="css/admin.css?v=20261224a">
+  <link rel="stylesheet" href="css/theme.css?v=20261225v4">
+  <link rel="stylesheet" href="css/admin.css?v=20261225v4">
+  <link rel="stylesheet" href="css/admin-v4.css?v=20261225v4">
 </head>
 <body>
   <main id="adminApp">
     <section id="loginView" class="login-card">
       <img src="mkym-logo.jpeg" alt="MKYM store" class="login-logo">
       <h1>MKYM store</h1>
-      <p>دخول لوحة التحكم الحية (Supabase)</p>
+      <p>مركز التحكم الكامل الحية (Supabase)</p>
+
+      <div class="login-progress-head">
+        <span id="loginProgressLabel">جاهزية الدخول</span>
+        <b id="loginProgressCount">0/2</b>
+      </div>
+      <div class="login-progress-track">
+        <div id="loginProgressFill" class="login-progress-fill" style="width:0%"></div>
+      </div>
+
       <form id="loginForm">
-        <input id="email" type="email" autocomplete="username" required placeholder="البريد الإلكتروني" value="storemkym@gmail.com">
-        <input id="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور">
-        <button class="gold-btn full" type="submit">دخول آمن</button>
+        <div class="field-with-check">
+          <input id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="البريد الإلكتروني" value="storemkym@gmail.com">
+          <span id="emailCheck" class="field-check" aria-hidden="true">✓</span>
+        </div>
+        <div class="password-field field-with-check">
+          <input id="password" type="password" autocomplete="current-password" required placeholder="كلمة المرور">
+          <span id="passwordCheck" class="field-check" aria-hidden="true">✓</span>
+          <button id="togglePasswordBtn" class="password-toggle" type="button" aria-label="إظهار كلمة المرور" aria-pressed="false">إظهار</button>
+        </div>
+        <button id="loginSubmitBtn" class="gold-btn full" type="submit">دخول آمن</button>
       </form>
       <p id="loginMessage" class="error" role="status"></p>
       <a class="back-store-link" href="index.html">← العودة إلى المتجر</a>
@@ -31,7 +48,7 @@
         <div class="admin-brand">
           <img src="mkym-logo.jpeg" alt="MKYM store">
           <div>
-            <h1>لوحة تحكم MKYM</h1>
+            <h1>مركز تحكم MKYM الكامل</h1>
             <p id="adminMeta"></p>
           </div>
         </div>
@@ -43,7 +60,20 @@
         </div>
       </header>
 
-      <!-- Unified Dropdown Workflow: اختر العملية → النوع -->
+      <!-- Organized Quick Tabs -->
+      <nav id="adminQuickTabs" class="admin-quick-tabs" aria-label="أقسام التحكم">
+        <button type="button" class="qtab active" data-qentity="products">المنتجات والفيديو</button>
+        <button type="button" class="qtab" data-qentity="promo_cards">البنرات والكروت</button>
+        <button type="button" class="qtab" data-qentity="appearance">الأزرار والمظهر</button>
+        <button type="button" class="qtab" data-qentity="animations">الحركات والمؤثرات</button>
+        <button type="button" class="qtab" data-qentity="bundles">الباقات الجاهزة</button>
+        <button type="button" class="qtab" data-qentity="delivery">رسوم التوصيل</button>
+        <button type="button" class="qtab" data-qentity="payments">المحافظ ونقاط الدفع</button>
+        <button type="button" class="qtab" data-qentity="orders_log">الطلبات والسندات</button>
+        <button type="button" class="qtab" data-qentity="settings">إعدادات المتجر</button>
+      </nav>
+
+      <!-- Unified Dropdown Workflow -->
       <section class="workflow-bar" aria-label="سير العمل الموحد">
         <label class="workflow-field">
           <span>اختر العملية</span>
@@ -56,18 +86,23 @@
         </label>
 
         <label class="workflow-field">
-          <span>النوع</span>
+          <span>القسم / النوع</span>
           <select id="entitySelect">
             <option value="products">المنتجات (192+)</option>
             <option value="brands">البرندات</option>
             <option value="categories">الأقسام (رئيسي / فرعي)</option>
-            <option value="promo_cards">الكروت المتقلبة (البنر)</option>
+            <option value="promo_cards">الكروت المتقلبة (البنر والفيديو)</option>
+            <option value="appearance">الأزرار والنصوص والمظهر والزجاج</option>
+            <option value="animations">الحركات والمؤثرات والـ Upsell</option>
+            <option value="bundles">الباقات الجاهزة (خصم انتقائي)</option>
+            <option value="delivery">رسوم التوصيل والمحافظات</option>
+            <option value="payments">المحافظ ونقاط الدفع النقدي</option>
             <option value="reviews">آراء العملاء</option>
             <option value="merchants">التجار والموردون</option>
             <option value="stores">المتاجر</option>
             <option value="product_requests">طلبات المنتجات</option>
-            <option value="orders_log">سجل الطلبات</option>
-            <option value="settings">الإعدادات وسعر الصرف (140)</option>
+            <option value="orders_log">سجل الطلبات والسندات</option>
+            <option value="settings">الإعدادات وسعر الصرف والسياسات</option>
           </select>
         </label>
 
@@ -95,6 +130,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/admin.js?v=20261224a"></script>
+  <script type="module" src="js/admin.js?v=20261225v4"></script>
 </body>
 </html>
