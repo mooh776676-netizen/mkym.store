@@ -10,8 +10,17 @@ export const DEFAULT_SITE_CONFIG = {
     gold: '#C9A24A',
     glassEnabled: true,
     glassBlur: 14,
-    glassOpacity: 0.68,
-    glassDarkOpacity: 0.58
+    glassOpacity: 0.16,
+    glassDarkOpacity: 0.42
+  },
+  background: {
+    mode: 'gradient', // 'default' | 'solid' | 'gradient' | 'image'
+    solidColor: '#0B1730',
+    gradientPreset: 'navy-silk',
+    customGradient: 'linear-gradient(135deg, #071022 0%, #0F1F3D 48%, #1B3668 100%)',
+    imageUrl: '',
+    overlayOpacity: 0.45,
+    blur: 0
   },
   animations: {
     enabled: true,
@@ -80,20 +89,14 @@ export const DEFAULT_SITE_CONFIG = {
     upsellDeclineText: 'لا شكراً، متابعة إتمام الطلب'
   },
   tabs: [
-    { key: 'all', label: 'الكل', visible: true },
-    { key: 'products', label: 'المنتجات', visible: true },
-    { key: 'trending', label: 'ترند اليوم', visible: true },
-    { key: 'sale', label: 'العروض', visible: true },
-    { key: 'brands', label: 'البرندات', visible: true },
-    { key: 'gift', label: 'نسّق هديتك', visible: true }
-  ],
-  dock: [
-    { key: 'home', label: 'الرئيسية', icon: 'home', visible: true },
+    { key: 'all', label: 'الرئيسية', icon: 'home', visible: true },
     { key: 'products', label: 'المنتجات', icon: 'grid', visible: true },
+    { key: 'trending', label: 'ترند اليوم', icon: 'trend', visible: true },
     { key: 'sale', label: 'العروض', icon: 'tag', visible: true },
-    { key: 'gift', label: 'نسّق', icon: 'gift', visible: true },
-    { key: 'cart', label: 'السلة', icon: 'cart', visible: true }
+    { key: 'brands', label: 'البرندات', icon: 'brand', visible: true },
+    { key: 'gift', label: 'نسّق', icon: 'gift', visible: true }
   ],
+  dock: [],
   upsell: {
     enabled: true,
     timerSeconds: UPSELL_TIMER_SECONDS || 900,
@@ -286,23 +289,66 @@ export function applySiteConfigToDOM(cfg) {
   const anim = cfg?.animations || DEFAULT_SITE_CONFIG.animations;
   const isDark = root.dataset.theme === 'dark';
 
-  // Brand colors (light mode uses admin navy/gold; dark mode uses gold highlight)
-  if (!isDark && theme.navy) root.style.setProperty('--navy', theme.navy);
-  else root.style.removeProperty('--navy');
+  // Ensure background defaults exist and apply cleanly
+  const bg = cfg?.background || DEFAULT_SITE_CONFIG.background;
+  const presets = {
+    'navy-silk': 'linear-gradient(135deg, #071022 0%, #0F1F3D 48%, #1B3668 100%)',
+    'midnight-gold': 'radial-gradient(circle at 18% 12%, rgba(201,162,74,0.28), transparent 46%), linear-gradient(145deg, #081226 0%, #0F1F3D 55%, #162C54 100%)',
+    'ocean-glass': 'linear-gradient(135deg, #0A192F 0%, #112A4E 50%, #1E4976 100%)',
+    'pearl-mist': 'linear-gradient(135deg, #E8EEF7 0%, #F5F7FC 52%, #DCE5F2 100%)'
+  };
+
+  let bgLayer = document.getElementById('siteBgLayer');
+  let bgOverlay = document.getElementById('siteBgOverlay');
+  if (bgLayer) {
+    bgLayer.style.backgroundImage = 'none';
+    bgLayer.style.backgroundColor = '';
+    const bgBlur = Math.max(0, Math.min(24, Number(bg.blur ?? 0)));
+    bgLayer.style.filter = bgBlur > 0 ? `blur(${bgBlur}px)` : 'none';
+    bgLayer.style.transform = bgBlur > 0 ? 'scale(1.06)' : 'none';
+
+    if (bg.mode === 'solid') {
+      bgLayer.style.backgroundColor = bg.solidColor || '#0B1730';
+    } else if (bg.mode === 'image' && bg.imageUrl) {
+      bgLayer.style.backgroundImage = `url("${String(bg.imageUrl).replace(/"/g, '%22')}")`;
+      bgLayer.style.backgroundSize = 'cover';
+      bgLayer.style.backgroundPosition = 'center';
+    } else if (bg.mode === 'gradient') {
+      bgLayer.style.backgroundImage = bg.gradientPreset === 'custom'
+        ? (bg.customGradient || presets['navy-silk'])
+        : (presets[bg.gradientPreset] || bg.customGradient || presets['navy-silk']);
+    } else {
+      bgLayer.style.backgroundImage = presets['navy-silk'];
+    }
+  }
+  if (bgOverlay) {
+    const ov = Math.max(0, Math.min(0.85, Number(bg.overlayOpacity ?? (bg.mode === 'image' ? 0.5 : 0.2))));
+    bgOverlay.style.background = `rgba(7, 16, 34, ${bg.mode === 'solid' || bg.gradientPreset === 'pearl-mist' ? Math.min(0.18, ov) : ov})`;
+  }
+
+  // Brand colors (keep deep navy buttons & crisp gold accent)
+  root.style.setProperty('--navy', theme.navy || '#0F1F3D');
   if (theme.gold) root.style.setProperty('--gold', theme.gold);
 
   // Frosted Glass controls
   const blur = theme.glassEnabled !== false ? Math.max(0, Math.min(28, Number(theme.glassBlur ?? 14))) : 0;
-  const op = Math.max(0.25, Math.min(0.98, Number(theme.glassOpacity ?? 0.68)));
-  const darkOp = Math.max(0.25, Math.min(0.98, Number(theme.glassDarkOpacity ?? 0.58)));
+  const op = Math.max(0.08, Math.min(0.95, Number(theme.glassOpacity ?? 0.16)));
+  const darkOp = Math.max(0.18, Math.min(0.95, Number(theme.glassDarkOpacity ?? 0.42)));
 
   root.style.setProperty('--glass-blur', `${blur}px`);
-  if (isDark) {
+  const isLightPreset = bg.mode === 'gradient' && bg.gradientPreset === 'pearl-mist' && !isDark;
+  if (isLightPreset) {
+    root.style.setProperty('--glass-bg', `rgba(255, 255, 255, ${Math.max(0.45, op)})`);
+    root.style.setProperty('--glass-bg-strong', `rgba(255, 255, 255, ${Math.min(0.92, Math.max(0.68, op + 0.18))})`);
+    root.style.setProperty('--glass-text', '#0F1F3D');
+  } else if (isDark) {
     root.style.setProperty('--glass-bg', `rgba(15, 31, 61, ${darkOp})`);
-    root.style.setProperty('--glass-bg-strong', `rgba(18, 28, 48, ${Math.min(0.96, darkOp + 0.18)})`);
+    root.style.setProperty('--glass-bg-strong', `rgba(12, 24, 48, ${Math.min(0.92, darkOp + 0.24)})`);
+    root.style.setProperty('--glass-text', '#F4F7FC');
   } else {
     root.style.setProperty('--glass-bg', `rgba(255, 255, 255, ${op})`);
-    root.style.setProperty('--glass-bg-strong', `rgba(255, 255, 255, ${Math.min(0.96, op + 0.14)})`);
+    root.style.setProperty('--glass-bg-strong', `rgba(15, 31, 61, ${Math.min(0.86, darkOp + 0.24)})`);
+    root.style.setProperty('--glass-text', '#FFFFFF');
   }
   root.style.setProperty('--glass-overlay', `rgba(15, 31, 61, ${darkOp})`);
 

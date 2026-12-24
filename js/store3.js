@@ -250,18 +250,8 @@ function applyAdminVisibilityAndLabels() {
 }
 
 function renderMobileDock() {
-  const dock = $('#mobileDock');
-  if (!dock) return;
+  // Bottom dock removed — keep only the single top-header Cart badge dot in sync
   const count = cart.reduce((s, i) => s + Number(i.quantity || 1), 0);
-  const items = (siteConfig.dock || DEFAULT_SITE_CONFIG.dock).filter(d => d && d.visible !== false);
-  dock.innerHTML = items.map(item => `
-    <button type="button" class="dock-btn ${activeDockKey === item.key ? 'active' : ''}" data-dock="${esc(item.key)}">
-      ${DOCK_ICONS[item.icon] || DOCK_ICONS.home}
-      <span>${esc(item.label)}</span>
-      ${item.key === 'cart' && count > 0 ? `<span class="dock-badge">${count}</span>` : ''}
-    </button>
-  `).join('');
-
   const dot = $('#headerCartBadge');
   if (dot) dot.classList.toggle('hidden', count <= 0);
 }
@@ -1467,8 +1457,83 @@ function bindUI() {
   });
 }
 
+function showExitConfirmModal() {
+  $('#modalContent').innerHTML = `
+    <div style="text-align:center;padding:8px 4px">
+      <h2 style="margin:0 0 8px;font-size:19px">هل تريد الخروج من الموقع؟</h2>
+      <p style="margin:0;color:rgba(255,255,255,0.82);font-size:13.5px">يمكنك البقاء لتصفح أحدث العطور والعروض والهدايا.</p>
+      <div class="exit-confirm-actions">
+        <button type="button" id="stayOnSiteBtn" class="gold-btn">البقاء في الموقع</button>
+        <button type="button" id="confirmExitBtn" class="ghost-btn">خروج</button>
+      </div>
+    </div>
+  `;
+  $('#modal').classList.remove('hidden');
+  $('#stayOnSiteBtn').onclick = () => {
+    $('#modal').classList.add('hidden');
+  };
+  $('#confirmExitBtn').onclick = () => {
+    window.__mkymAllowExit = true;
+    $('#modal').classList.add('hidden');
+    history.back();
+  };
+}
+
+function initBackExitGuard() {
+  window.__mkymAllowExit = false;
+  try {
+    if (!history.state || !history.state.mkymGuard) {
+      history.pushState({ mkymGuard: true }, '', location.href);
+    }
+  } catch {
+    // Ignore history API restrictions
+  }
+
+  window.addEventListener('popstate', () => {
+    if (window.__mkymAllowExit) return;
+
+    const modalOpen = !$('#modal')?.classList.contains('hidden');
+    const cartOpen = $('#cartDrawer')?.classList.contains('open');
+    const robotOpen = $('#robotDrawer')?.classList.contains('open');
+    const popoverOpen = !$('#socialPopover')?.classList.contains('hidden');
+
+    if (modalOpen) {
+      clearInterval(upsellTimerInterval);
+      $('#modal').classList.add('hidden');
+      history.pushState({ mkymGuard: true }, '', location.href);
+      return;
+    }
+    if (cartOpen) {
+      closeCart();
+      history.pushState({ mkymGuard: true }, '', location.href);
+      return;
+    }
+    if (robotOpen) {
+      $('#robotDrawer').classList.remove('open');
+      history.pushState({ mkymGuard: true }, '', location.href);
+      return;
+    }
+    if (popoverOpen) {
+      $('#socialPopover').classList.add('hidden');
+      history.pushState({ mkymGuard: true }, '', location.href);
+      return;
+    }
+    if (filter !== 'all' || query.trim()) {
+      document.dispatchEvent(new CustomEvent('nav-reset-all'));
+      setFilter('all');
+      history.pushState({ mkymGuard: true }, '', location.href);
+      return;
+    }
+
+    // Root/home view with no open overlays -> show exit confirmation modal
+    history.pushState({ mkymGuard: true }, '', location.href);
+    showExitConfirmModal();
+  });
+}
+
 async function init() {
   bindUI();
+  initBackExitGuard();
   setCurrency(currency);
   showPromo();
   initVoiceBot(chat);

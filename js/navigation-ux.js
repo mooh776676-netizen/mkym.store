@@ -3,13 +3,33 @@ const brandRail = document.querySelector('#brandRail');
 const categoryPanel = () => document.querySelector('#categoryPanel');
 
 let categories = [];
+
+const TAB_ICONS = {
+  home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>`,
+  grid: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>`,
+  trend: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5.5-5.5 4 4L20.5 6.5"/><path d="M15 6.5h5.5V12"/></svg>`,
+  tag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>`,
+  brand: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.8-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3z"/></svg>`,
+  gift: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5.5 12.5V20h13v-7.5M12 8.5V20"/></svg>`
+};
+
+const KEY_TO_ICON = {
+  all: 'home',
+  home: 'home',
+  products: 'grid',
+  trending: 'trend',
+  sale: 'tag',
+  brands: 'brand',
+  gift: 'gift'
+};
+
 let tabsConfig = [
-  { key: 'all', label: 'الكل', visible: true },
-  { key: 'products', label: 'المنتجات', visible: true },
-  { key: 'trending', label: 'ترند اليوم', visible: true },
-  { key: 'sale', label: 'العروض', visible: true },
-  { key: 'brands', label: 'البرندات', visible: true },
-  { key: 'gift', label: 'نسّق هديتك', visible: true }
+  { key: 'all', label: 'الرئيسية', icon: 'home', visible: true },
+  { key: 'products', label: 'المنتجات', icon: 'grid', visible: true },
+  { key: 'trending', label: 'ترند اليوم', icon: 'trend', visible: true },
+  { key: 'sale', label: 'العروض', icon: 'tag', visible: true },
+  { key: 'brands', label: 'البرندات', icon: 'brand', visible: true },
+  { key: 'gift', label: 'نسّق', icon: 'gift', visible: true }
 ];
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -25,7 +45,7 @@ function positionPill(activeBtn) {
   const rowRect = row.getBoundingClientRect();
   const btnRect = activeBtn.getBoundingClientRect();
   const left = btnRect.left - rowRect.left + row.scrollLeft;
-  pill.style.width = `${Math.max(40, btnRect.width)}px`;
+  pill.style.width = `${Math.max(48, btnRect.width)}px`;
   pill.style.transform = `translate3d(${left}px, 0, 0)`;
 }
 
@@ -75,16 +95,30 @@ function showCategories() {
   });
 }
 
+function normalizeLabel(t) {
+  if (t.key === 'all' && (!t.label || t.label === 'الكل')) return 'الرئيسية';
+  if (t.key === 'gift' && t.label === 'نسّق هديتك') return 'نسّق';
+  return t.label;
+}
+
 function install() {
   if (!nav) return;
-  const visibleTabs = (tabsConfig || []).filter(t => t && t.visible !== false);
+  const visibleTabs = (tabsConfig || []).filter(t => t && t.visible !== false && t.key !== 'cart');
   const currentActive = nav.querySelector('[data-ux].active')?.dataset.ux || 'all';
   nav.innerHTML = `
     <div class="nav-all-row" role="tablist">
       <span class="liquid-tab-pill" aria-hidden="true"></span>
-      ${visibleTabs.map((t, i) => `
-        <button type="button" role="tab" class="liquid-tab-btn ${t.key === currentActive || (i === 0 && !visibleTabs.some(x => x.key === currentActive)) ? 'active' : ''}" data-ux="${esc(t.key)}">${esc(t.label)}</button>
-      `).join('')}
+      ${visibleTabs.map((t, i) => {
+        const iconKey = t.icon || KEY_TO_ICON[t.key] || 'home';
+        const svg = TAB_ICONS[iconKey] || TAB_ICONS.home;
+        const label = normalizeLabel(t);
+        const isActive = t.key === currentActive || (i === 0 && !visibleTabs.some(x => x.key === currentActive));
+        return `
+        <button type="button" role="tab" class="liquid-tab-btn has-icon ${isActive ? 'active' : ''}" data-ux="${esc(t.key)}">
+          <span class="tab-ico">${svg}</span>
+          <span>${esc(label)}</span>
+        </button>`;
+      }).join('')}
     </div>
   `;
 
@@ -117,6 +151,11 @@ nav?.addEventListener('click', event => {
       showCategories();
     }
     dispatch('products');
+  } else if (action === 'all') {
+    brandRail?.classList.add('hidden');
+    panel?.classList.remove('expanded');
+    dispatch('all');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   } else {
     brandRail?.classList.add('hidden');
     panel?.classList.remove('expanded');

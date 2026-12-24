@@ -876,11 +876,35 @@ html[data-theme="dark"] .pay-option.active {
   gap: 8px;
 }
 
-/* ===== Floating Mobile Bottom Dock with Curved Liquid Notch ===== */
-.mobile-dock {
-  display: none;
+/* ===== Full Glassmorphism + Deep Navy Buttons Theme (v5) ===== */
+.site-bg-layer,
+.site-bg-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-color: #0B1730;
+  background-size: cover;
+  background-position: center;
+  will-change: transform;
 }
 
+.site-bg-overlay {
+  z-index: -1;
+  background: rgba(7, 16, 34, 0.25);
+}
+
+body.mkym-glass-mode {
+  background: transparent !important;
+  padding-bottom: 18px !important;
+}
+
+/* Remove floating mobile bottom dock completely */
+.mobile-dock {
+  display: none !important;
+}
+
+/* Header Cart badge dot only */
 .dock-dot {
   position: absolute;
   top: 5px;
@@ -891,100 +915,205 @@ html[data-theme="dark"] .pay-option.active {
   background: var(--gold);
 }
 
+/* Full translucent frosted glass across storefront surfaces */
+body.mkym-glass-mode .site-header {
+  background: var(--glass-bg) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.24);
+  color: var(--glass-text, #FFFFFF);
+}
+
+body.mkym-glass-mode .site-header.scrolled {
+  background: var(--glass-bg-strong) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.32);
+}
+
+body.mkym-glass-mode .brand {
+  color: var(--glass-text, #FFFFFF);
+}
+
+body.mkym-glass-mode .icon-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--glass-text, #FFFFFF);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+}
+
+body.mkym-glass-mode .currency-switch {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+}
+
+body.mkym-glass-mode .currency-switch button {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+body.mkym-glass-mode .currency-switch button.active {
+  background: #0F1F3D;
+  color: #FFFFFF;
+}
+
+body.mkym-glass-mode .search-wrap input {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  color: var(--glass-text, #FFFFFF) !important;
+}
+
+body.mkym-glass-mode .search-wrap input::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+body.mkym-glass-mode .section-head h2,
+body.mkym-glass-mode .section-head span,
+body.mkym-glass-mode .builder-copy h2,
+body.mkym-glass-mode .builder-copy p,
+body.mkym-glass-mode .builder-copy small,
+body.mkym-glass-mode .footer-minimal {
+  color: var(--glass-text, #FFFFFF);
+}
+
+body.mkym-glass-mode .product-card,
+body.mkym-glass-mode .rack-card,
+body.mkym-glass-mode .bundle-card,
+body.mkym-glass-mode .review-card,
+body.mkym-glass-mode .policy-card,
+body.mkym-glass-mode .builder-card,
+body.mkym-glass-mode .modal-box,
+body.mkym-glass-mode .drawer,
+body.mkym-glass-mode .popover,
+body.mkym-glass-mode .robot-drawer {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  box-shadow: 0 12px 28px rgba(7, 16, 34, 0.24);
+  color: var(--glass-text, #FFFFFF);
+}
+
+body.mkym-glass-mode .product-card h3,
+body.mkym-glass-mode .product-card p,
+body.mkym-glass-mode .product-card .price,
+body.mkym-glass-mode .rack-card h3,
+body.mkym-glass-mode .rack-card .price,
+body.mkym-glass-mode .bundle-head h3,
+body.mkym-glass-mode .bundle-totals b,
+body.mkym-glass-mode .policy-card h3,
+body.mkym-glass-mode .policy-card p,
+body.mkym-glass-mode .review-card p,
+body.mkym-glass-mode .review-card small,
+body.mkym-glass-mode .modal-box h2,
+body.mkym-glass-mode .modal-box h3,
+body.mkym-glass-mode .modal-box p,
+body.mkym-glass-mode .drawer-head h2,
+body.mkym-glass-mode .calc-row,
+body.mkym-glass-mode .calc-row.total {
+  color: var(--glass-text, #FFFFFF) !important;
+}
+
+body.mkym-glass-mode .cart-card,
+body.mkym-glass-mode .bundle-item-row,
+body.mkym-glass-mode .upsell-item,
+body.mkym-glass-mode .wallet-detail-box {
+  background: rgba(15, 31, 61, 0.34) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #FFFFFF;
+}
+
+body.mkym-glass-mode .checkout-field input,
+body.mkym-glass-mode .checkout-field select,
+body.mkym-glass-mode .checkout-field textarea {
+  background: rgba(15, 31, 61, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+/* Deep Navy Buttons (#0F1F3D) with crisp white text & subtle border glow */
+.gold-btn,
+body.mkym-glass-mode .add-btn,
+body.mkym-glass-mode .promo-glass-cta,
+body.mkym-glass-mode .liquid-tab-pill {
+  background: linear-gradient(135deg, rgba(15, 31, 61, 0.94) 0%, rgba(22, 44, 84, 0.94) 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  box-shadow: 0 8px 20px rgba(7, 16, 34, 0.28);
+}
+
+.gold-btn:hover:not(:disabled),
+body.mkym-glass-mode .add-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #162C54 0%, #1F3E75 100%) !important;
+  border-color: rgba(201, 162, 74, 0.72) !important;
+  color: #FFFFFF !important;
+}
+
+body.mkym-glass-mode .ghost-btn {
+  background: rgba(15, 31, 61, 0.46) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+}
+
+/* Top Tabs Bar with Merged Icons */
+.nav-all-row {
+  width: 100%;
+  justify-content: flex-start;
+  background: var(--glass-bg) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+.liquid-tab-btn.has-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  color: var(--glass-text, #FFFFFF);
+}
+
+.liquid-tab-btn.has-icon .tab-ico {
+  width: 16px;
+  height: 16px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.liquid-tab-btn.has-icon .tab-ico svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.liquid-tab-btn.active {
+  color: #FFFFFF !important;
+}
+
+/* Keep floating robot button clean and unobtrusive on mobile */
 @media (max-width: 768px) {
-  body {
-    padding-bottom: 88px;
-  }
-
-  .mobile-dock {
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    height: 64px;
-    z-index: 35;
-    display: flex;
-    align-items: center;
-    justify-content: space-around;
-    background: var(--glass-bg);
-    border: 1px solid var(--glass-border);
-    border-radius: 22px;
-    box-shadow: var(--glass-shadow);
-    padding: 0 6px;
-  }
-
-  .dock-btn {
-    position: relative;
-    flex: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: var(--muted);
-    z-index: 2;
-    transition: transform 0.28s cubic-bezier(0.22, 1.15, 0.36, 1), color 0.2s ease;
-  }
-
-  .dock-btn svg {
-    width: 21px;
-    height: 21px;
-  }
-
-  .dock-btn.active {
-    color: var(--navy);
-    transform: translateY(-10px);
-  }
-
-  html[data-anim-liquid-dock="off"] .dock-btn {
-    transition: none !important;
-  }
-
-  .dock-btn.active::before {
-    content: '';
-    position: absolute;
-    top: -4px;
-    width: 46px;
-    height: 46px;
-    border-radius: 50%;
-    background: var(--surface);
-    border: 2px solid var(--gold);
-    box-shadow: 0 8px 20px rgba(15, 31, 61, 0.18);
-    z-index: -1;
-  }
-
-  .dock-badge {
-    position: absolute;
-    top: 8px;
-    left: 22%;
-    min-width: 17px;
-    height: 17px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: var(--gold);
-    color: #0F1F3D;
-    font-size: 10px;
-    font-weight: 800;
-    display: grid;
-    place-items: center;
-  }
-
   .robot-btn {
-    bottom: 84px !important;
+    bottom: 18px !important;
+    left: 14px !important;
   }
+  .toast {
+    bottom: 24px !important;
+  }
+}
+
+/* Exit confirmation modal buttons */
+.exit-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 /* Toast */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 92px;
+  bottom: 24px;
   transform: translateX(-50%);
-  background: var(--navy);
-  color: var(--on-navy);
+  background: rgba(15, 31, 61, 0.94);
+  color: #FFFFFF;
   padding: 9px 16px;
   border-radius: 999px;
   font-size: 13px;

@@ -1,14 +1,15 @@
 import { saveSiteConfig, DEFAULT_SITE_CONFIG } from './siteConfig.js';
+import { uploadImage } from './db.js';
 
 const esc = x => String(x ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
 export function renderAppearanceView(box, cfg, notify, onSaved) {
   const t = cfg.theme || DEFAULT_SITE_CONFIG.theme;
+  const bg = cfg.background || DEFAULT_SITE_CONFIG.background;
   const s = cfg.sections || DEFAULT_SITE_CONFIG.sections;
   const titles = cfg.sectionTitles || DEFAULT_SITE_CONFIG.sectionTitles;
   const b = cfg.buttons || DEFAULT_SITE_CONFIG.buttons;
   const tabs = cfg.tabs || DEFAULT_SITE_CONFIG.tabs;
-  const dock = cfg.dock || DEFAULT_SITE_CONFIG.dock;
 
   const sectionLabels = {
     promo: 'البنر والكروت المتقلبة',
@@ -30,6 +31,46 @@ export function renderAppearanceView(box, cfg, notify, onSaved) {
 
   box.innerHTML = `
     <form id="appearanceForm">
+      <div class="cfg-section">
+        <h3>خلفية الموقع (Store Background)</h3>
+        <div class="cfg-grid">
+          <label class="cfg-field">نوع الخلفية
+            <select name="bgMode" id="bgModeSelect">
+              <option value="gradient" ${bg.mode === 'gradient' || !bg.mode ? 'selected' : ''}>تدرج لوني (Gradient)</option>
+              <option value="solid" ${bg.mode === 'solid' ? 'selected' : ''}>لون ثابت (Solid)</option>
+              <option value="image" ${bg.mode === 'image' ? 'selected' : ''}>صورة خلفية (Supabase Storage)</option>
+              <option value="default" ${bg.mode === 'default' ? 'selected' : ''}>افتراضي (كحلي داكن)</option>
+            </select>
+          </label>
+          <label class="cfg-field">لون ثابت
+            <input type="color" name="bgSolidColor" value="${esc(bg.solidColor || '#0B1730')}">
+          </label>
+          <label class="cfg-field">قالب التدرج اللوني
+            <select name="bgGradientPreset">
+              <option value="navy-silk" ${bg.gradientPreset === 'navy-silk' ? 'selected' : ''}>كحلي حريري (Navy Silk)</option>
+              <option value="midnight-gold" ${bg.gradientPreset === 'midnight-gold' ? 'selected' : ''}>منتصف الليل + لمسة ذهبية</option>
+              <option value="ocean-glass" ${bg.gradientPreset === 'ocean-glass' ? 'selected' : ''}>أزرق محيطي زجاجي</option>
+              <option value="pearl-mist" ${bg.gradientPreset === 'pearl-mist' ? 'selected' : ''}>لؤلؤي فاتح (Pearl Mist)</option>
+              <option value="custom" ${bg.gradientPreset === 'custom' ? 'selected' : ''}>تدرج مخصص (CSS)</option>
+            </select>
+          </label>
+          <label class="cfg-field">تدرج مخصص (CSS Gradient)
+            <input name="bgCustomGradient" value="${esc(bg.customGradient || 'linear-gradient(135deg, #071022 0%, #0F1F3D 48%, #1B3668 100%)')}">
+          </label>
+          <label class="cfg-field">تعتيم الطبقة فوق الخلفية (Overlay)
+            <input type="range" name="bgOverlayOpacity" min="0" max="0.85" step="0.05" value="${esc(bg.overlayOpacity ?? 0.45)}">
+          </label>
+          <label class="cfg-field">ضبابية صورة الخلفية (Blur px)
+            <input type="range" name="bgBlur" min="0" max="24" value="${esc(bg.blur ?? 0)}">
+          </label>
+        </div>
+        <label class="cfg-field">رفع صورة خلفية جديدة (تُرفع مباشرة إلى Supabase Storage)
+          <input type="file" id="bgImageUpload" accept="image/*">
+        </label>
+        <input type="hidden" name="bgImageUrl" id="bgImageUrlInput" value="${esc(bg.imageUrl || '')}">
+        <div id="bgImagePreview">${bg.imageUrl ? `<img class="banner-preview" src="${esc(bg.imageUrl)}" alt="معاينة الخلفية">` : ''}</div>
+      </div>
+
       <div class="cfg-section">
         <h3>الألوان والزجاج الضبابي (Glassmorphism)</h3>
         <div class="cfg-grid">
@@ -79,7 +120,7 @@ export function renderAppearanceView(box, cfg, notify, onSaved) {
       </div>
 
       <div class="cfg-section">
-        <h3>التبويبات السائلة وشريط الموبايل السفلي</h3>
+        <h3>التبويبات العلوية السائلة (مع الأيقونات)</h3>
         <div class="cfg-grid">
           ${tabs.map((tab, i) => `
             <div class="list-item-card">
@@ -88,24 +129,43 @@ export function renderAppearanceView(box, cfg, notify, onSaved) {
             </div>
           `).join('')}
         </div>
-        <div class="cfg-grid">
-          ${dock.map((item, i) => `
-            <div class="list-item-card">
-              <label class="cfg-field">زر الدوك ${i + 1} (${esc(item.key)})<input name="dock_label_${i}" value="${esc(item.label)}"></label>
-              <label class="switch-row"><span>ظاهر</span><input type="checkbox" name="dock_vis_${i}" ${item.visible !== false ? 'checked' : ''}></label>
-            </div>
-          `).join('')}
-        </div>
       </div>
 
-      <button type="submit" class="gold-btn full">حفظ المظهر والأزرار والأقسام</button>
+      <button type="submit" class="gold-btn full">حفظ المظهر والخلفية والأزرار والأقسام</button>
     </form>
   `;
+
+  let pendingBgFile = null;
+  box.querySelector('#bgImageUpload')?.addEventListener('change', e => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    pendingBgFile = f;
+    const url = URL.createObjectURL(f);
+    box.querySelector('#bgImagePreview').innerHTML = `<img class="banner-preview" src="${url}" alt="معاينة الخلفية">`;
+    box.querySelector('#bgModeSelect').value = 'image';
+  });
 
   box.querySelector('#appearanceForm').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const next = JSON.parse(JSON.stringify(cfg));
+    let imageUrl = String(fd.get('bgImageUrl') || '').trim();
+    if (pendingBgFile) {
+      try {
+        imageUrl = await uploadImage(pendingBgFile, 'banners');
+      } catch (err) {
+        notify(`تعذر رفع صورة الخلفية: ${err.message}`, 'err');
+      }
+    }
+    next.background = {
+      mode: String(fd.get('bgMode') || 'gradient'),
+      solidColor: String(fd.get('bgSolidColor') || '#0B1730'),
+      gradientPreset: String(fd.get('bgGradientPreset') || 'navy-silk'),
+      customGradient: String(fd.get('bgCustomGradient') || '').trim(),
+      imageUrl,
+      overlayOpacity: Number(fd.get('bgOverlayOpacity') ?? 0.45),
+      blur: Number(fd.get('bgBlur') ?? 0)
+    };
     next.theme = {
       ...next.theme,
       navy: fd.get('navy') || '#0F1F3D',
@@ -136,11 +196,7 @@ export function renderAppearanceView(box, cfg, notify, onSaved) {
       label: String(fd.get(`tab_label_${i}`) || t.label).trim(),
       visible: fd.has(`tab_vis_${i}`)
     }));
-    next.dock = dock.map((d, i) => ({
-      ...d,
-      label: String(fd.get(`dock_label_${i}`) || d.label).trim(),
-      visible: fd.has(`dock_vis_${i}`)
-    }));
+    next.dock = [];
 
     const res = await saveSiteConfig(next);
     onSaved(res.config);
