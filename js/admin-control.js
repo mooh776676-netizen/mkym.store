@@ -241,6 +241,18 @@ export function renderAnimationsView(box, cfg, notify, onSaved) {
         <div class="cfg-grid">
           <label class="cfg-field">مدة العد التنازلي (بالدقائق)<input type="number" name="upsellMinutes" min="1" max="120" value="${Math.round((u.timerSeconds || 900) / 60)}"></label>
           <label class="cfg-field">نسبة الخصم (%)<input type="number" name="upsellDiscount" min="0" max="60" value="${esc(u.discountPct ?? 10)}"></label>
+          <label class="cfg-field">متى يبدأ العداد؟
+            <select name="upsellTrigger">
+              <option value="upsell_open" ${u.startTrigger !== 'first_cart_add' ? 'selected' : ''}>عند فتح نافذة العرض (Upsell)</option>
+              <option value="first_cart_add" ${u.startTrigger === 'first_cart_add' ? 'selected' : ''}>عند إضافة أول منتج للسلة</option>
+            </select>
+          </label>
+          <label class="cfg-field">ماذا يحدث عند انتهاء الوقت (00:00)؟
+            <select name="upsellOnExpire">
+              <option value="reset_next_session" ${u.onExpire !== 'hide' ? 'selected' : ''}>إعادة التعيين للجلسة التالية</option>
+              <option value="hide" ${u.onExpire === 'hide' ? 'selected' : ''}>إخفاء العرض تلقائياً</option>
+            </select>
+          </label>
           <label class="cfg-field">العنوان الرئيسي<input name="upsellHeadline" value="${esc(u.headline || '')}"></label>
           <label class="cfg-field">النص التوضيحي<input name="upsellSubline" value="${esc(u.subline || '')}"></label>
         </div>
@@ -263,6 +275,8 @@ export function renderAnimationsView(box, cfg, notify, onSaved) {
     next.upsell = {
       enabled: fd.has('upsellEnabled'),
       timerSeconds: Math.max(60, Number(fd.get('upsellMinutes') || 15) * 60),
+      startTrigger: String(fd.get('upsellTrigger') || 'upsell_open'),
+      onExpire: String(fd.get('upsellOnExpire') || 'reset_next_session'),
       discountPct: Math.max(0, Math.min(60, Number(fd.get('upsellDiscount') || 10))),
       headline: String(fd.get('upsellHeadline') || 'عرض خاص قبل إتمام الطلب!').trim(),
       subline: String(fd.get('upsellSubline') || '').trim()
@@ -546,5 +560,164 @@ export function renderPaymentsView(box, cfg, notify, onSaved) {
       notify('تم حفظ المحافظ ونقاط الدفع بنجاح!', 'ok');
     };
   };
+  paint();
+}
+
+export function renderGiftBuilderView(box, cfg, notify, onSaved) {
+  let working = JSON.parse(JSON.stringify(cfg.giftBuilder || DEFAULT_SITE_CONFIG.giftBuilder));
+  if (!Array.isArray(working.flowers)) working.flowers = [];
+  if (!Array.isArray(working.wrapping)) working.wrapping = [];
+
+  const renderList = (key, title) => `
+    <div class="cfg-section">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h3 style="border:0;padding:0;margin:0">${title}</h3>
+        <button type="button" class="ghost-btn" data-gb-add="${key}">+ إضافة خيار</button>
+      </div>
+      <div style="display:grid;gap:8px">
+        ${working[key].map((item, i) => `
+          <div class="list-item-card" data-gb-key="${key}" data-gb-idx="${i}">
+            <div class="list-item-row">
+              ${item.image ? `<img src="${esc(item.image)}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--gold)">` : ''}
+              <input data-gb-field="name" value="${esc(item.name || '')}" placeholder="اسم الخيار" style="flex:1;min-width:150px">
+              <input type="number" min="0" step="50" data-gb-field="price" value="${esc(item.price ?? 0)}" placeholder="السعر ر.ي" style="width:110px">
+              <label style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" data-gb-field="active" ${item.active !== false ? 'checked' : ''}> ظاهر</label>
+              <button type="button" class="row-btn danger" data-gb-rm="${key}:${i}">حذف</button>
+            </div>
+            <label style="font-size:12px;color:var(--muted)">صورة الخيار (رفع إلى Supabase Storage):
+              <input type="file" accept="image/*" data-gb-file="${key}:${i}">
+            </label>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  const paint = () => {
+    box.innerHTML = `
+      ${renderList('flowers', '02 · خيارات الورد (الزهور)')}
+      ${renderList('wrapping', '03 · القراطيس الشفافة والتغليف والصناديق والأكياس')}
+      <button type="button" id="saveGiftBuilderBtn" class="gold-btn full">حفظ خيارات نسّق هديتك</button>
+    `;
+
+    box.querySelectorAll('[data-gb-add]').forEach(btn => {
+      btn.onclick = () => {
+        const key = btn.dataset.gbAdd;
+        working[key].push({ id: `${key}_${Date.now()}`, name: 'خيار جديد', price: 500, image: '', active: true });
+        paint();
+      };
+    });
+    box.querySelectorAll('[data-gb-rm]').forEach(btn => {
+      btn.onclick = () => {
+        const [k, idx] = btn.dataset.gbRm.split(':');
+        working[k].splice(Number(idx), 1);
+        paint();
+      };
+    });
+    box.querySelectorAll('[data-gb-field]').forEach(el => {
+      const card = el.closest('[data-gb-key]');
+      const k = card.dataset.gbKey;
+      const idx = Number(card.dataset.gbIdx);
+      const f = el.dataset.gbField;
+      el.onchange = () => {
+        working[k][idx][f] = el.type === 'checkbox' ? el.checked : (f === 'price' ? Number(el.value || 0) : el.value);
+      };
+    });
+    box.querySelectorAll('[data-gb-file]').forEach(inp => {
+      inp.onchange = async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const [k, idx] = inp.dataset.gbFile.split(':');
+        notify('جارٍ رفع الصورة...', 'ok');
+        try {
+          const url = await uploadImage(file, 'products');
+          working[k][Number(idx)].image = url;
+          paint();
+          notify('تم رفع صورة الخيار بنجاح!', 'ok');
+        } catch (err) {
+          notify(`تعذر رفع الصورة: ${err.message}`, 'err');
+        }
+      };
+    });
+    box.querySelector('#saveGiftBuilderBtn').onclick = async () => {
+      const next = JSON.parse(JSON.stringify(cfg));
+      next.giftBuilder = working;
+      const res = await saveSiteConfig(next);
+      onSaved(res.config);
+      notify('تم حفظ خيارات نسّق هديتك بنجاح!', 'ok');
+    };
+  };
+
+  paint();
+}
+
+export function renderBotTrainingView(box, cfg, notify, onSaved) {
+  let working = JSON.parse(JSON.stringify(cfg.botTraining || DEFAULT_SITE_CONFIG.botTraining));
+  if (!Array.isArray(working.faqs)) working.faqs = [];
+
+  const paint = () => {
+    box.innerHTML = `
+      <div class="cfg-section">
+        <h3>تدريب الروبوت / المساعد الذكي</h3>
+        <div class="cfg-grid">
+          <label class="cfg-field">أسلوب ونبرة الرد
+            <input id="botToneInput" value="${esc(working.tone || 'ودود وأنيق ومختصر باللغة العربية')}">
+          </label>
+          <label class="switch-row"><span>تفعيل الروبوت</span><input type="checkbox" id="botEnabledToggle" ${working.enabled !== false ? 'checked' : ''}></label>
+        </div>
+        <label class="cfg-field">تعليمات إضافية للروبوت
+          <textarea id="botInstructionsInput" rows="2" placeholder="تعليمات عامة حول طريقة الرد والبيع...">${esc(working.instructions || '')}</textarea>
+        </label>
+        <small style="color:var(--muted)">يقرأ الروبوت تلقائياً من Supabase: المنتجات، الأسعار، التخفيضات، التوفر، رسوم التوصيل، المحافظ (الكريمي، جيب، جوالي، ون كاش، فلوسك)، نقطة الدفع (إب - شارع تعز - أساطير نت)، وواتساب الطلبات.</small>
+      </div>
+
+      <div class="cfg-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h3 style="border:0;padding:0;margin:0">الأسئلة والأجوبة الشائعة (FAQs)</h3>
+          <button type="button" id="addFaqBtn" class="ghost-btn">+ إضافة سؤال وجواب</button>
+        </div>
+        <div style="display:grid;gap:8px">
+          ${working.faqs.map((f, i) => `
+            <div class="list-item-card" data-faq-idx="${i}">
+              <div class="list-item-row">
+                <input data-faq-field="q" value="${esc(f.q || '')}" placeholder="السؤال المتوقع من العميل" style="flex:1;min-width:180px;font-weight:700">
+                <label style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" data-faq-field="active" ${f.active !== false ? 'checked' : ''}> مفعّل</label>
+                <button type="button" class="row-btn danger" data-faq-rm="${i}">حذف</button>
+              </div>
+              <textarea data-faq-field="a" rows="2" placeholder="الإجابة المعتمدة...">${esc(f.a || '')}</textarea>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <button type="button" id="saveBotTrainingBtn" class="gold-btn full">حفظ تدريب الروبوت</button>
+    `;
+
+    box.querySelector('#botToneInput').onchange = e => { working.tone = e.target.value; };
+    box.querySelector('#botEnabledToggle').onchange = e => { working.enabled = e.target.checked; };
+    box.querySelector('#botInstructionsInput').onchange = e => { working.instructions = e.target.value; };
+    box.querySelector('#addFaqBtn').onclick = () => {
+      working.faqs.push({ id: `faq_${Date.now()}`, q: '', a: '', active: true });
+      paint();
+    };
+    box.querySelectorAll('[data-faq-rm]').forEach(btn => {
+      btn.onclick = () => { working.faqs.splice(Number(btn.dataset.faqRm), 1); paint(); };
+    });
+    box.querySelectorAll('[data-faq-field]').forEach(el => {
+      const i = Number(el.closest('[data-faq-idx]').dataset.faqIdx);
+      const f = el.dataset.faqField;
+      el.onchange = () => {
+        working.faqs[i][f] = el.type === 'checkbox' ? el.checked : el.value;
+      };
+    });
+    box.querySelector('#saveBotTrainingBtn').onclick = async () => {
+      const next = JSON.parse(JSON.stringify(cfg));
+      next.botTraining = working;
+      const res = await saveSiteConfig(next);
+      onSaved(res.config);
+      notify('تم حفظ إعدادات وتدريب الروبوت بنجاح!', 'ok');
+    };
+  };
+
   paint();
 }

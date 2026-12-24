@@ -7,7 +7,9 @@ import {
   renderAnimationsView,
   renderBundlesView,
   renderDeliveryView,
-  renderPaymentsView
+  renderPaymentsView,
+  renderGiftBuilderView,
+  renderBotTrainingView
 } from './admin-control.js';
 
 const $ = s => document.querySelector(s);
@@ -41,9 +43,11 @@ const ENTITY_LABELS = {
   promo_cards: 'الكروت المتقلبة',
   appearance: 'الأزرار والمظهر والزجاج',
   animations: 'الحركات والمؤثرات والـ Upsell',
+  gift_builder: 'خيارات نسّق هديتك',
   bundles: 'الباقات الجاهزة',
   delivery: 'رسوم التوصيل',
   payments: 'المحافظ ونقاط الدفع',
+  bot_training: 'تدريب الروبوت',
   reviews: 'آراء العملاء',
   merchants: 'التجار والموردين',
   stores: 'المتاجر',
@@ -214,7 +218,7 @@ function wholesaleFor(p) {
 function renderWorkspace() {
   const q = ($('#adminSearch')?.value || '').trim().toLowerCase();
   const entity = state.entity;
-  const showToolbar = !['settings', 'appearance', 'animations', 'bundles', 'delivery', 'payments'].includes(entity);
+  const showToolbar = !['settings', 'appearance', 'animations', 'gift_builder', 'bundles', 'delivery', 'payments', 'bot_training'].includes(entity);
   $('#toolbarBar').classList.toggle('hidden', !showToolbar);
 
   document.querySelectorAll('#adminQuickTabs .qtab').forEach(btn => {
@@ -225,9 +229,11 @@ function renderWorkspace() {
   const onSaved = nextCfg => { state.data.site_config = nextCfg; };
   if (entity === 'appearance') return renderAppearanceView(box, state.data.site_config, notify, onSaved);
   if (entity === 'animations') return renderAnimationsView(box, state.data.site_config, notify, onSaved);
+  if (entity === 'gift_builder') return renderGiftBuilderView(box, state.data.site_config, notify, onSaved);
   if (entity === 'bundles') return renderBundlesView(box, state.data.site_config, state.data.products, notify, onSaved);
   if (entity === 'delivery') return renderDeliveryView(box, state.data.site_config, notify, onSaved);
   if (entity === 'payments') return renderPaymentsView(box, state.data.site_config, notify, onSaved);
+  if (entity === 'bot_training') return renderBotTrainingView(box, state.data.site_config, notify, onSaved);
   if (entity === 'settings') {
     renderSettingsView(box);
     return;

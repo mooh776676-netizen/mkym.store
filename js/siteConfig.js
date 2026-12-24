@@ -100,9 +100,36 @@ export const DEFAULT_SITE_CONFIG = {
   upsell: {
     enabled: true,
     timerSeconds: UPSELL_TIMER_SECONDS || 900,
+    startTrigger: 'upsell_open', // 'first_cart_add' | 'upsell_open'
+    onExpire: 'reset_next_session', // 'hide' | 'reset_next_session'
     discountPct: BUNDLE_DISCOUNT_PCT || 10,
     headline: 'عرض خاص قبل إتمام الطلب!',
     subline: 'أضف إحدى القطع المختارة واحصل على خصم فوري قبل انتهاء الوقت'
+  },
+  giftBuilder: {
+    enabled: true,
+    flowers: [
+      { id: 'fl_none', name: 'بدون ورد', price: 0, image: '', active: true },
+      { id: 'fl_red', name: 'باقة ورد أحمر فاخر', price: 1500, image: '', active: true },
+      { id: 'fl_white', name: 'ورد أبيض ناعم', price: 1500, image: '', active: true },
+      { id: 'fl_gold', name: 'ورد مجفف بلمسة ذهبية', price: 2000, image: '', active: true }
+    ],
+    wrapping: [
+      { id: 'wr_cello', name: 'قراطيس شفافة وتغليف سلوفان أنيق', price: 500, image: '', active: true },
+      { id: 'wr_navy_box', name: 'صندوق كحلي فاخر + شريط ذهبي', price: 1500, image: '', active: true },
+      { id: 'wr_white_box', name: 'صندوق أبيض ملكي + شريط حرير', price: 1200, image: '', active: true },
+      { id: 'wr_bag', name: 'كيس هدايا فاخر مع بطاقة', price: 700, image: '', active: true }
+    ]
+  },
+  botTraining: {
+    enabled: true,
+    tone: 'ودود وأنيق ومختصر باللغة العربية',
+    instructions: 'ساعد العميل في معرفة أسعار المنتجات، العروض، التوفر، رسوم التوصيل، المحافظ الرقمية، ونقطة الدفع النقدي بدقة.',
+    faqs: [
+      { id: 'faq_1', q: 'ما هي طرق الدفع المتاحة؟', a: 'نوفر التحويل عبر المحافظ: الكريمي، جيب، جوالي، ون كاش، فلوسك، بالإضافة إلى الدفع النقدي في نقطة الاستلام: إب - شارع تعز - أساطير نت.', active: true },
+      { id: 'faq_2', q: 'كم رسوم التوصيل؟', a: 'تختلف رسوم التوصيل حسب المحافظة وتظهر تلقائياً عند اختيار المحافظة في صفحة إتمام الطلب.', active: true },
+      { id: 'faq_3', q: 'كيف أطلب عبر واتساب؟', a: 'أضف منتجاتك للسلة ثم اضغط إتمام الطلب لإصدار الفاتورة وإرفاق السند وإرسالها مباشرة إلى واتساب: 967776676326.', active: true }
+    ]
   },
   bundles: {
     enabled: true,

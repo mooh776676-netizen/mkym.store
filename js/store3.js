@@ -567,6 +567,12 @@ function add(id, source, extra = {}) {
     });
   }
   saveCart();
+  // Start countdown timer on first cart add when configured by Admin
+  const upsellCfg = siteConfig.upsell || DEFAULT_SITE_CONFIG.upsell;
+  if (upsellCfg.enabled !== false && upsellCfg.startTrigger === 'first_cart_add' && !sessionStorage.getItem('mkym_upsell_end')) {
+    const duration = Math.max(60, Number(upsellCfg.timerSeconds || 900));
+    sessionStorage.setItem('mkym_upsell_end', String(Date.now() + duration * 1000));
+  }
   animateCartAdd(source);
 }
 
@@ -664,7 +670,7 @@ function renderCart() {
   $('#cartTotal').textContent = fmt(m.finalTotal);
 }
 
-function buildOrderText({ invoiceNo = '', customerName = '', phone = '', gov = null, paymentLabel = '', receiptUrl = '' } = {}) {
+function buildOrderText({ invoiceNo = '', customerName = '', phone = '', gov = null, areaLandmark = '', notes = '', paymentLabel = '', receiptUrl = '' } = {}) {
   const m = getCartMetrics(gov?.id || selectedGovId);
   const lines = cart.map(item => {
     const unit = item.sale_price > 0 && item.sale_price < item.price ? item.sale_price : item.price;
@@ -672,11 +678,13 @@ function buildOrderText({ invoiceNo = '', customerName = '', phone = '', gov = n
     return `• ${item.name}${extra ? ` (${extra})` : ''} × ${item.quantity} = ${fmt(unit * item.quantity)}`;
   }).join('\n');
 
-  const parts = [`طلب جديد من ${siteConfig.store?.name || 'MKYM store'}`];
+  const parts = [`فاتورة طلب من متجر MKYMSTORE`];
   if (invoiceNo) parts.push(`رقم الفاتورة: ${invoiceNo}`);
   if (customerName) parts.push(`العميل: ${customerName}`);
   if (phone) parts.push(`الجوال: ${phone}`);
   if (gov) parts.push(`المحافظة: ${gov.name}`);
+  if (areaLandmark) parts.push(`المنطقة / الحارة / جوار من: ${areaLandmark}`);
+  if (notes) parts.push(`ملاحظات العميل: ${notes}`);
   parts.push(`العملة: ${currency === 'SAR' ? 'SAR / ر.س' : 'YER / ر.ي'} (1 ر.س = ${exchangeRate} ر.ي)`);
   parts.push('', lines, '');
   parts.push(`المجموع الفرعي: ${fmt(m.rawSubtotal)}`);
@@ -855,7 +863,12 @@ function openUpsellThenCheckout() {
 
   const duration = Math.max(60, Number(upsellCfg.timerSeconds || 900));
   let endAt = Number(sessionStorage.getItem('mkym_upsell_end') || 0);
-  if (!endAt || endAt < Date.now()) {
+  const expired = endAt > 0 && endAt <= Date.now();
+  if (expired && upsellCfg.onExpire === 'hide') {
+    openCheckoutModal();
+    return;
+  }
+  if (!endAt || expired) {
     endAt = Date.now() + duration * 1000;
     sessionStorage.setItem('mkym_upsell_end', String(endAt));
   }
@@ -957,6 +970,16 @@ function openCheckoutModal() {
             : ''}
         </div>
 
+        <div class="checkout-field">
+          <label>المنطقة أو الحارة / جوار من *</label>
+          <input name="area_landmark" required placeholder="مثال: شارع تعز - جوار مسجد...">
+        </div>
+
+        <div class="checkout-field">
+          <label>ملاحظات العميل (اختياري)</label>
+          <textarea name="customer_notes" rows="2" placeholder="أي ملاحظة حول التوصيل أو التغليف..."></textarea>
+        </div>
+
         <div class="cart-calc-box" style="background:var(--surface2);padding:10px;border-radius:12px;border:0">
           <div class="calc-row"><span>المجموع الفرعي</span><b>${fmt(m.rawSubtotal)}</b></div>
           ${m.savings > 0 ? `<div class="calc-row savings"><span>التوفير والخصومات</span><b>− ${fmt(m.savings)}</b></div>` : ''}
@@ -1037,6 +1060,8 @@ function openCheckoutModal() {
       const fd = new FormData(e.target);
       const customerName = String(fd.get('customer_name') || '').trim();
       const phone = String(fd.get('customer_phone') || '').trim();
+      const areaLandmark = String(fd.get('area_landmark') || '').trim();
+      const notes = String(fd.get('customer_notes') || '').trim();
       const btn = $('#submitOrderBtn');
       btn.disabled = true;
       btn.textContent = 'جارٍ تجهيز الفاتورة وحفظ الطلب...';
@@ -1062,6 +1087,8 @@ function openCheckoutModal() {
         customer_name: customerName,
         customer_phone: phone,
         governorate: metrics.gov?.name || '',
+        area_landmark: areaLandmark,
+        customer_notes: notes,
         delivery_fee: metrics.deliveryFee,
         is_free_delivery: metrics.isFree,
         subtotal: metrics.rawSubtotal,
@@ -1100,11 +1127,13 @@ function openCheckoutModal() {
         customerName,
         phone,
         gov: metrics.gov,
+        areaLandmark,
+        notes,
         paymentLabel,
         receiptUrl
       });
 
-      showInvoiceModal({ invoiceNo, customerName, phone, metrics, paymentLabel, receiptUrl, receiptDataUrl, timestamp, waMsg });
+      showInvoiceModal({ invoiceNo, customerName, phone, areaLandmark, notes, metrics, paymentLabel, receiptUrl, receiptDataUrl, timestamp, waMsg });
     };
   };
 
@@ -1112,22 +1141,24 @@ function openCheckoutModal() {
   $('#modal').classList.remove('hidden');
 }
 
-function showInvoiceModal({ invoiceNo, customerName, phone, metrics, paymentLabel, receiptUrl, receiptDataUrl, timestamp, waMsg }) {
+function showInvoiceModal({ invoiceNo, customerName, phone, areaLandmark = '', notes = '', metrics, paymentLabel, receiptUrl, receiptDataUrl, timestamp, waMsg }) {
   const waHref = `https://wa.me/${getWhatsappNumber()}?text=${encodeURIComponent(waMsg)}`;
   $('#modalContent').innerHTML = `
     <div class="invoice-card" id="readyInvoice">
       <div class="invoice-head">
-        <div>
-          <strong style="font-size:17px">MKYM store</strong>
-          <div style="font-size:11px;color:#5A6B84">${esc(timestamp)}</div>
+        <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px">
+          <img class="invoice-logo" src="mkym-logo.jpeg" alt="MKYMSTORE">
+          <div style="font-size:11px;color:#5A6B84;font-weight:700">${esc(timestamp)}</div>
         </div>
         <div style="text-align:left">
-          <b style="color:#C9A24A">فاتورة طلب</b>
-          <div style="font-weight:800">#${esc(invoiceNo)}</div>
+          <b style="color:#0F1F3D;font-size:14px">فاتورة طلب من متجر MKYMSTORE</b>
+          <div style="font-weight:800;color:#C9A24A;margin-top:2px">#${esc(invoiceNo)}</div>
         </div>
       </div>
       <div><b>العميل:</b> ${esc(customerName)} · <b>الجوال:</b> ${esc(phone)}</div>
-      <div><b>المحافظة:</b> ${esc(metrics.gov?.name || '—')} · <b>الدفع:</b> ${esc(paymentLabel)}</div>
+      <div><b>المحافظة:</b> ${esc(metrics.gov?.name || '—')}${areaLandmark ? ` · <b>المنطقة/جوار:</b> ${esc(areaLandmark)}` : ''}</div>
+      ${notes ? `<div><b>ملاحظات:</b> ${esc(notes)}</div>` : ''}
+      <div><b>طريقة الدفع:</b> ${esc(paymentLabel)}</div>
       <table class="invoice-items">
         <thead><tr><th>المنتج</th><th>الكمية</th><th>الإجمالي</th></tr></thead>
         <tbody>
@@ -1274,6 +1305,8 @@ function showPromo() {
 function openGift() {
   openGiftWizard({
     fmt,
+    products,
+    giftConfig: siteConfig.giftBuilder,
     onAdd: gift => {
       cart.push({ ...gift, _key: gift.id });
       saveCart();
@@ -1285,20 +1318,62 @@ function openGift() {
 async function chat(message) {
   const log = $('#chatLog');
   log.insertAdjacentHTML('beforeend', `<div class="user-msg">${esc(message)}</div>`);
+  const botCfg = siteConfig.botTraining || DEFAULT_SITE_CONFIG.botTraining;
+  const activeFaqs = (botCfg.faqs || []).filter(f => f && f.active !== false);
+  const govs = (siteConfig.delivery?.governorates || []).filter(g => g && g.active !== false);
+  const wallets = (siteConfig.payments?.wallets || DEFAULT_SITE_CONFIG.payments.wallets).filter(w => w && w.active !== false);
+  const cashPoints = (siteConfig.payments?.cashPoints || DEFAULT_SITE_CONFIG.payments.cashPoints).filter(c => c && c.active !== false);
+
   let reply = await sendMessageToAI({
     message,
-    storeContext: { productsCount: products.length, brandsCount: brands.length, currency, exchangeRate }
+    storeContext: {
+      productsCount: products.length,
+      brandsCount: brands.length,
+      currency,
+      exchangeRate,
+      whatsapp: getWhatsappNumber(),
+      botTone: botCfg.tone,
+      botInstructions: botCfg.instructions,
+      faqs: activeFaqs,
+      governorates: govs.map(g => ({ name: g.name, fee: g.fee })),
+      wallets: wallets.map(w => w.name),
+      cashPoints: cashPoints.map(c => c.name),
+      offersSample: products.filter(p => p.sale_price > 0 && p.sale_price < p.price).slice(0, 5).map(p => ({ name: p.name, price: p.price, sale_price: p.sale_price }))
+    }
   }).catch(() => null);
+
   if (!reply) {
     const q = normalizeArabicDb(message);
-    if (q.includes('صرف') || q.includes('ريال') || q.includes('سعودي')) {
+    // 1) Check Admin-trained FAQs first
+    const faqMatch = activeFaqs.find(f => {
+      const words = normalizeArabicDb(f.q).split(' ').filter(w => w.length >= 3);
+      return words.some(w => q.includes(w));
+    });
+    // 2) Check live Supabase products by name
+    const prodMatch = products.find(p => q.length >= 3 && normalizeArabicDb(p.name).includes(q));
+
+    if (faqMatch) {
+      reply = faqMatch.a;
+    } else if (prodMatch) {
+      const sale = prodMatch.sale_price > 0 && prodMatch.sale_price < prodMatch.price;
+      reply = `${prodMatch.name}: ${fmt(effectivePrice(prodMatch))}${sale ? ` (بدلاً من ${fmt(prodMatch.price)})` : ''} — ${prodMatch.is_out_of_stock ? 'غير متوفر حالياً' : 'متوفر للطلب'}.`;
+    } else if (q.includes('توصيل') || q.includes('رسوم') || q.includes('محافظة')) {
+      reply = govs.length
+        ? `رسوم التوصيل حسب المحافظة: ${govs.map(g => `${g.name} (${fmt(g.fee)})`).join(' · ')}.`
+        : 'تظهر رسوم التوصيل تلقائياً عند اختيار المحافظة.';
+    } else if (q.includes('محفظ') || q.includes('دفع') || q.includes('كريمي') || q.includes('نقدي') || q.includes('اساطير')) {
+      reply = `المحافظ المتاحة: ${wallets.map(w => w.name).join('، ')}. والدفع النقدي: ${cashPoints.map(c => c.name).join('، ')}.`;
+    } else if (q.includes('صرف') || q.includes('ريال') || q.includes('سعودي')) {
       reply = `سعر الصرف المعتمد في المتجر: 1 ر.س = ${exchangeRate} ر.ي.`;
-    } else if (q.includes('واتساب') || q.includes('طلب') || q.includes('توصيل')) {
+    } else if (q.includes('واتساب') || q.includes('طلب')) {
       reply = `للطلب والاستفسار تواصل معنا عبر واتساب: ${getWhatsappNumber()}`;
     } else if (q.includes('عرض') || q.includes('خصم')) {
-      reply = 'يمكنك تصفح العروض والباقات الجاهزة في أعلى الصفحة.';
+      const offers = products.filter(p => p.sale_price > 0 && p.sale_price < p.price);
+      reply = offers.length
+        ? `يوجد حالياً ${offers.length} عرضاً متاحاً! يمكنك تصفحها من تبويب العروض.`
+        : 'يمكنك تصفح العروض والباقات الجاهزة في أعلى الصفحة.';
     } else {
-      reply = `لدينا ${products.length} منتجاً متوفراً للتصفح والطلب مباشرة عبر واتساب.`;
+      reply = `لدينا ${products.length} منتجاً متوفراً للتصفح والطلب مباشرة عبر واتساب (${getWhatsappNumber()}). اسألني عن أي منتج أو التوصيل أو طرق الدفع!`;
     }
   }
   log.insertAdjacentHTML('beforeend', `<div class="bot-msg">${esc(reply)}</div>`);

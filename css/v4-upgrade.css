@@ -1106,6 +1106,111 @@ body.mkym-glass-mode .ghost-btn {
   margin-top: 14px;
 }
 
+/* Gift Builder 4-Step Wizard */
+.gw-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.gw-steps span {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 31, 61, 0.3);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.gw-steps span.active {
+  background: #0F1F3D;
+  border-color: var(--gold);
+  color: #FFFFFF;
+}
+
+.gw-steps span.done {
+  border-color: var(--success);
+  color: #7ee2b0;
+}
+
+.gw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+  margin: 6px 0;
+  padding: 2px;
+}
+
+.gw-option {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 31, 61, 0.34);
+  color: #FFFFFF;
+  text-align: center;
+  font-size: 12px;
+}
+
+.gw-option.active {
+  border-color: var(--gold);
+  background: rgba(15, 31, 61, 0.72);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.gw-option img,
+.gw-ph {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+}
+
+.gw-option b {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.gw-option small {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+.gw-check {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #0F1F3D;
+  font-size: 12px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+
+/* Ready Invoice Logo Header */
+.invoice-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #C9A24A;
+  display: block;
+}
+
 /* Toast */
 .toast {
   position: fixed;
