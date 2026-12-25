@@ -9,7 +9,8 @@ import {
   renderDeliveryView,
   renderPaymentsView,
   renderGiftBuilderView,
-  renderBotTrainingView
+  renderBotTrainingView,
+  renderShowcaseView
 } from './admin-control.js';
 
 const $ = s => document.querySelector(s);
@@ -41,6 +42,7 @@ const ENTITY_LABELS = {
   brands: 'البرندات',
   categories: 'الأقسام',
   promo_cards: 'الكروت المتقلبة',
+  showcase: 'أفخم عطر ورف الأزياء وUpsell',
   appearance: 'الأزرار والمظهر والزجاج',
   animations: 'الحركات والمؤثرات والـ Upsell',
   gift_builder: 'خيارات نسّق هديتك',
@@ -218,7 +220,7 @@ function wholesaleFor(p) {
 function renderWorkspace() {
   const q = ($('#adminSearch')?.value || '').trim().toLowerCase();
   const entity = state.entity;
-  const showToolbar = !['settings', 'appearance', 'animations', 'gift_builder', 'bundles', 'delivery', 'payments', 'bot_training'].includes(entity);
+  const showToolbar = !['settings', 'appearance', 'animations', 'showcase', 'gift_builder', 'bundles', 'delivery', 'payments', 'bot_training'].includes(entity);
   $('#toolbarBar').classList.toggle('hidden', !showToolbar);
 
   document.querySelectorAll('#adminQuickTabs .qtab').forEach(btn => {
@@ -229,6 +231,7 @@ function renderWorkspace() {
   const onSaved = nextCfg => { state.data.site_config = nextCfg; };
   if (entity === 'appearance') return renderAppearanceView(box, state.data.site_config, notify, onSaved);
   if (entity === 'animations') return renderAnimationsView(box, state.data.site_config, notify, onSaved);
+  if (entity === 'showcase') return renderShowcaseView(box, state.data.site_config, state.data.products, notify, onSaved);
   if (entity === 'gift_builder') return renderGiftBuilderView(box, state.data.site_config, notify, onSaved);
   if (entity === 'bundles') return renderBundlesView(box, state.data.site_config, state.data.products, notify, onSaved);
   if (entity === 'delivery') return renderDeliveryView(box, state.data.site_config, notify, onSaved);
@@ -863,13 +866,18 @@ function openSimpleForm(entity, item = null) {
         <label>العنوان الرئيسي *<input name="title" required value="${esc(item?.title || '')}"></label>
         <label>الوصف<input name="subtitle" value="${esc(item?.subtitle || '')}"></label>
         <label>نص زر الدعوة للإجراء (CTA)<input name="cta_text" value="${esc(item?.cta_text || 'تسوّق الآن')}"></label>
-        <label>الإجراء<select name="action">
-          <option value="products" ${item?.action === 'products' ? 'selected' : ''}>المنتجات</option>
-          <option value="trending" ${item?.action === 'trending' ? 'selected' : ''}>ترند اليوم</option>
-          <option value="offers" ${item?.action === 'offers' ? 'selected' : ''}>العروض</option>
-          <option value="gift" ${item?.action === 'gift' ? 'selected' : ''}>نسّق هديتك</option>
-          <option value="scratch" ${item?.action === 'scratch' ? 'selected' : ''}>كارت الخدش</option>
-        </select></label>
+        <label>الرابط أو الإجراء عند النقر (action)
+          <input name="action" list="promoActionHints" value="${esc(item?.action || 'products')}" placeholder="products | trending | offers | gift | https://... | product:123">
+          <datalist id="promoActionHints">
+            <option value="products">قسم المنتجات</option>
+            <option value="trending">ترند اليوم</option>
+            <option value="offers">العروض والتخفيضات</option>
+            <option value="brands">البرندات</option>
+            <option value="gift">نسّق هديتك</option>
+            <option value="bundles">الباقات الجاهزة</option>
+            <option value="scratch">كارت الخدش</option>
+          </datalist>
+        </label>
         <label>الترتيب<input name="sort_order" type="number" value="${esc(item?.sort_order ?? 0)}"></label>
         <div class="check-row"><label><input type="checkbox" name="is_active" ${item?.is_active !== false ? 'checked' : ''}> نشط</label></div>
         <div id="promoLivePreview">${item?.image_path ? (isVideoUrl(item.image_path) ? `<video class="admin-video-preview" src="${esc(item.image_path)}" autoplay muted loop playsinline></video>` : `<img class="banner-preview" src="${esc(item.image_path)}" alt="">`) : ''}</div>

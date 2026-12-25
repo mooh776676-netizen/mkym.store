@@ -272,7 +272,9 @@ function renderClothingRack() {
   if (!sec || !rail) return;
   const full = filter === 'all' && !query.trim();
   const enabled = siteConfig.sections?.clothingRack !== false;
-  const list = products.filter(isClothingProduct).slice(0, 12);
+  const adminRackIds = Array.isArray(siteConfig.showcase?.rackProductIds) ? siteConfig.showcase.rackProductIds.map(String) : [];
+  const adminRack = adminRackIds.map(id => products.find(p => String(p.id) === id)).filter(Boolean);
+  const list = adminRack.length ? adminRack : products.filter(isClothingProduct).slice(0, 12);
   sec.classList.toggle('hidden', !full || !enabled || !list.length);
   if (!full || !enabled || !list.length) return;
 
@@ -292,16 +294,21 @@ function renderPerfumeShowcase() {
   if (!sec || !box) return;
   const full = filter === 'all' && !query.trim();
   const enabled = siteConfig.sections?.perfumeShowcase !== false;
-  const list = products.filter(isPerfumeProduct).slice(0, 7);
+  const autoPerfumes = products.filter(isPerfumeProduct);
+  const chosenId = String(siteConfig.showcase?.luxuryPerfumeId || '').trim();
+  const chosenSpot = chosenId ? products.find(p => String(p.id) === chosenId) : null;
+  const spot = chosenSpot || autoPerfumes[0];
+  const rest = autoPerfumes.filter(p => !spot || String(p.id) !== String(spot.id)).slice(0, 6);
+  const list = spot ? [spot, ...rest] : rest;
   sec.classList.toggle('hidden', !full || !enabled || !list.length);
   if (!full || !enabled || !list.length) return;
 
-  const [spot, ...rest] = list;
+  const spotLabel = siteConfig.showcase?.luxuryPerfumeLabel || '★ أفخم عطر · SPOTLIGHT';
   box.innerHTML = `
     <article class="perfume-spotlight" data-id="${esc(spot.id)}">
       <div class="perfume-spotlight-media">${renderMediaHTML(spot)}</div>
       <div>
-        <small>★ اختيار التحرير · SPOTLIGHT</small>
+        <small>${esc(spotLabel)}</small>
         <h3>${esc(spot.name)}</h3>
         <p>${esc(spot.description?.slice(0, 110) || spot.brand || 'رائحة فاخرة بثبات طويل وحضور لا يُنسى.')}</p>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -476,68 +483,9 @@ function render() {
 }
 
 function bindCards() {
-  document.querySelectorAll('[data-add]').forEach(btn => {
-    btn.onclick = e => {
-      e.stopPropagation();
-      add(btn.dataset.add, btn);
-    };
-  });
-
-  document.querySelectorAll('[data-add-bundle]').forEach(btn => {
-    btn.onclick = e => {
-      e.stopPropagation();
-      const bundle = (siteConfig.bundles?.items || []).find(b => String(b.id) === String(btn.dataset.addBundle));
-      if (!bundle) return;
-      const calc = computeBundlePricing(bundle);
-      calc.resolved.forEach(r => {
-        const p = r.product;
-        const unit = r.itemFinal;
-        const key = `${p.id}|bundle:${bundle.id}`;
-        const existing = cart.find(x => x._key === key);
-        if (existing) existing.quantity += 1;
-        else {
-          cart.push({
-            _key: key,
-            id: p.id,
-            name: p.name,
-            price: p.price,
-            sale_price: unit < p.price ? unit : 0,
-            image_url: coverImage(p),
-            bundleTitle: bundle.title,
-            quantity: 1
-          });
-        }
-      });
-      saveCart();
-      animateCartAdd(btn);
-      toast(`تمت إضافة "${bundle.title}" إلى السلة`);
-    };
-  });
-
-  document.querySelectorAll('[data-wish]').forEach(btn => {
-    btn.onclick = e => {
-      e.stopPropagation();
-      const id = String(btn.dataset.wish);
-      const willLike = !wishlist.includes(id);
-      wishlist = willLike ? [...wishlist, id] : wishlist.filter(x => x !== id);
-      localStorage.setItem('mkym_wish', JSON.stringify(wishlist));
-      btn.classList.toggle('liked', willLike);
-      btn.textContent = willLike ? '♥' : '♡';
-      if (willLike) triggerHeartPop(btn);
-      if (filter === 'wishlist') render();
-    };
-  });
-
-  document.querySelectorAll('[data-quick-add]').forEach(el => {
-    el.onclick = () => openQuickAddSheet(el.dataset.quickAdd);
-  });
-
-  document.querySelectorAll('.product-card, .perfume-spotlight').forEach(el => {
-    el.onclick = e => {
-      if (e.target.closest('button')) return;
-      if (el.dataset.id) openDetail(el.dataset.id);
-    };
-  });
+  // Delegated handlers for product cards, add-to-cart (+), favorites (♡),
+  // quick-add, and bundles are attached once in bindUI() so dynamically
+  // rendered rails like #trendingRail always stay 100% interactive.
 }
 
 function add(id, source, extra = {}) {
@@ -854,12 +802,19 @@ function openUpsellThenCheckout() {
   const upsellCfg = siteConfig.upsell || DEFAULT_SITE_CONFIG.upsell;
   const enabled = upsellCfg.enabled !== false && siteConfig.animations?.upsellModal !== false;
   const inCartIds = new Set(cart.map(c => String(c.id)));
-  const suggestions = products.filter(p => !p.is_out_of_stock && !inCartIds.has(String(p.id))).slice(0, 3);
+  const adminUpsellIds = Array.isArray(siteConfig.showcase?.upsellProductIds) ? siteConfig.showcase.upsellProductIds.map(String).filter(Boolean) : [];
+  const adminUpsells = adminUpsellIds
+    .map(id => products.find(p => String(p.id) === id && !p.is_out_of_stock && !inCartIds.has(String(p.id))))
+    .filter(Boolean);
+  const filler = products.filter(p => !p.is_out_of_stock && !inCartIds.has(String(p.id)) && !adminUpsells.some(a => String(a.id) === String(p.id)));
+  const suggestions = [...adminUpsells, ...filler].slice(0, 3);
 
   if (!enabled || !suggestions.length) {
     openCheckoutModal();
     return;
   }
+
+  enterCheckoutHistoryState();
 
   const duration = Math.max(60, Number(upsellCfg.timerSeconds || 900));
   let endAt = Number(sessionStorage.getItem('mkym_upsell_end') || 0);
@@ -883,10 +838,13 @@ function openUpsellThenCheckout() {
 
   closeCart();
   $('#modalContent').innerHTML = `
+    <div class="checkout-back-row">
+      <button type="button" class="checkout-back-btn" data-checkout-back>→ العودة للمتجر</button>
+      <div class="upsell-timer-pill">⏳ <span id="upsellClock">${formatTimer(endAt - Date.now())}</span></div>
+    </div>
     <div style="text-align:center">
-      <div class="upsell-timer-pill">⏳ ينتهي العرض خلال <span id="upsellClock">${formatTimer(endAt - Date.now())}</span></div>
-      <h2 style="margin:10px 0 4px;font-size:19px">${esc(upsellCfg.headline || 'عرض خاص قبل إتمام الطلب!')}</h2>
-      <p style="margin:0;color:var(--muted);font-size:13px">${esc(upsellCfg.subline || `خصم فوري ${currentUpsellPct}% على القطعة المضافة`)}</p>
+      <h2 style="margin:4px 0 4px;font-size:18px">${esc(upsellCfg.headline || 'عرض خاص قبل إتمام الطلب!')}</h2>
+      <p style="margin:0;color:var(--muted);font-size:12.5px">${esc(upsellCfg.subline || `خصم فوري ${currentUpsellPct}% على القطعة المضافة`)}</p>
     </div>
     <div class="upsell-grid">
       ${suggestions.map(p => {
@@ -926,7 +884,31 @@ function openUpsellThenCheckout() {
   $('#modal').classList.remove('hidden');
 }
 
+function enterCheckoutHistoryState() {
+  try {
+    if (!history.state || !history.state.mkymCheckout) {
+      history.pushState({ mkymGuard: true, mkymCheckout: true }, '', location.href);
+    }
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
+function leaveCheckoutToStore() {
+  clearInterval(upsellTimerInterval);
+  $('#modal')?.classList.add('hidden');
+  closeCart();
+  try {
+    if (history.state?.mkymCheckout) {
+      history.back();
+    }
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
 function openCheckoutModal() {
+  enterCheckoutHistoryState();
   const govs = (siteConfig.delivery?.governorates || []).filter(g => g && g.active !== false);
   const wallets = (siteConfig.payments?.wallets || DEFAULT_SITE_CONFIG.payments.wallets).filter(w => w && w.active !== false);
   const cashPoints = (siteConfig.payments?.cashPoints || DEFAULT_SITE_CONFIG.payments.cashPoints).filter(c => c && c.active !== false);
@@ -944,6 +926,10 @@ function openCheckoutModal() {
     const activeCash = cashPoints.find(c => c.id === selectedCashId) || cashPoints[0];
 
     $('#modalContent').innerHTML = `
+      <div class="checkout-back-row">
+        <button type="button" class="checkout-back-btn" data-checkout-back>→ العودة للمتجر</button>
+        <span style="font-size:12px;color:var(--gold);font-weight:800">خطوة واحدة لإصدار الفاتورة</span>
+      </div>
       <h2 style="margin:0 0 10px;font-size:19px">إتمام الطلب والفاتورة</h2>
       <form id="checkoutForm" class="checkout-form">
         <div class="checkout-field">
@@ -1268,6 +1254,66 @@ function promoList() {
     : defaultPromos;
 }
 
+function executePromoAction(x) {
+  if (!x) return;
+  const rawAction = String(x.action || '').trim();
+  const link = String(siteConfig.buttons?.promoActionLink || '').trim();
+  const target = rawAction || link;
+
+  // 1) External or internal URL
+  if (/^(https?:\/\/|mailto:|tel:|\/)/i.test(target)) {
+    window.open(target, target.startsWith('/') ? '_self' : '_blank', 'noopener');
+    return;
+  }
+  if (target.startsWith('#')) {
+    document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+
+  // 2) Specific product ID or SKU
+  if (target.startsWith('product:')) {
+    const pid = target.slice(8).trim();
+    if (pid) { openDetail(pid); return; }
+  }
+  const byProduct = products.find(p => String(p.id) === target || String(p.product_id || '') === target);
+  if (byProduct) {
+    openDetail(byProduct.id);
+    return;
+  }
+
+  // 3) Category / Brand / Section names
+  if (target.startsWith('category:') || target.startsWith('brand:')) {
+    setFilter(target);
+    $('#catalogSection')?.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  const low = normalizeArabicDb(target);
+  if (low === 'gift' || low.includes('هدي')) { openGift(); return; }
+  if (low === 'scratch' || low.includes('خدش')) {
+    claimScratchCard().then(d => toast(d ? `مبروك! حصلت على خصم ${d}%` : 'لقد استخدمت البطاقة مسبقاً.'));
+    return;
+  }
+  if (low === 'trending' || low.includes('ترند')) { $('#trendingSection')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (low === 'offers' || low === 'sale' || low.includes('عرض')) { setFilter('sale'); $('#catalogSection')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (low === 'brands' || low.includes('برند')) { setFilter('brands'); $('#brandRail')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (low === 'bundles' || low.includes('باقات')) { $('#bundlesSection')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (low === 'reviews' || low.includes('اراء')) { $('#reviewsSection')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (low === 'policies' || low.includes('سياسة')) { $('#policiesSection')?.scrollIntoView({ behavior: 'smooth' }); return; }
+
+  const catMatch = categories.find(c => normalizeArabicDb(c.name) === low);
+  if (catMatch) {
+    setFilter(`category:${catMatch.id}`);
+    $('#catalogSection')?.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+
+  if (link && /^(https?:\/\/|\/)/i.test(link)) {
+    window.open(link, link.startsWith('/') ? '_self' : '_blank', 'noopener');
+    return;
+  }
+  $('#catalogSection')?.scrollIntoView({ behavior: 'smooth' });
+}
+
 function showPromo() {
   const items = promoList();
   const x = items[promo % items.length];
@@ -1287,17 +1333,22 @@ function showPromo() {
     }
   }
 
+  const cardEl = $('#promoCard');
+  if (cardEl) {
+    cardEl.style.cursor = 'pointer';
+    cardEl.onclick = e => {
+      if (e.target.closest('#prevPromo, #nextPromo')) return;
+      if (cardEl.dataset.justSwiped === '1') return;
+      executePromoAction(x);
+    };
+  }
+
   const cta = $('#promoAction');
   if (cta) {
     cta.textContent = x.cta_text || siteConfig.buttons?.promoActionText || 'تسوّق الآن';
-    cta.onclick = () => {
-      const link = siteConfig.buttons?.promoActionLink;
-      if (link) { window.open(link, '_blank', 'noopener'); return; }
-      if (x.action === 'gift') openGift();
-      else if (x.action === 'scratch') claimScratchCard().then(d => toast(d ? `مبروك! حصلت على خصم ${d}%` : 'لقد استخدمت البطاقة مسبقاً.'));
-      else if (x.action === 'trending') $('#trendingSection')?.scrollIntoView({ behavior: 'smooth' });
-      else if (x.action === 'offers') setFilter('sale');
-      else $('#catalogSection')?.scrollIntoView({ behavior: 'smooth' });
+    cta.onclick = e => {
+      e.stopPropagation();
+      executePromoAction(x);
     };
   }
 }
@@ -1468,6 +1519,85 @@ function bindUI() {
   document.addEventListener('catalog-filter', e => setFilter(e.detail.filter));
 
   document.addEventListener('click', e => {
+    // Back button inside Checkout / Upsell modals -> return straight to storefront
+    if (e.target.closest('[data-checkout-back]')) {
+      leaveCheckoutToStore();
+      return;
+    }
+
+    // Delegated Add-to-Cart (+) for ALL rails (including Today's Trend!) & Catalog
+    const addBtn = e.target.closest('[data-add]');
+    if (addBtn) {
+      e.stopPropagation();
+      add(addBtn.dataset.add, addBtn);
+      return;
+    }
+
+    // Delegated Add Bundle button
+    const bundleBtn = e.target.closest('[data-add-bundle]');
+    if (bundleBtn) {
+      e.stopPropagation();
+      const bundle = (siteConfig.bundles?.items || []).find(b => String(b.id) === String(bundleBtn.dataset.addBundle));
+      if (!bundle) return;
+      const calc = computeBundlePricing(bundle);
+      calc.resolved.forEach(r => {
+        const p = r.product;
+        const unit = r.itemFinal;
+        const key = `${p.id}|bundle:${bundle.id}`;
+        const existing = cart.find(x => x._key === key);
+        if (existing) existing.quantity += 1;
+        else {
+          cart.push({
+            _key: key,
+            id: p.id,
+            name: p.name,
+            price: p.price,
+            sale_price: unit < p.price ? unit : 0,
+            image_url: coverImage(p),
+            bundleTitle: bundle.title,
+            quantity: 1
+          });
+        }
+      });
+      saveCart();
+      animateCartAdd(bundleBtn);
+      toast(`تمت إضافة "${bundle.title}" إلى السلة`);
+      return;
+    }
+
+    // Delegated Favorites Heart (♡) for ALL rails (including Today's Trend!) & Catalog
+    const wishBtn = e.target.closest('[data-wish]');
+    if (wishBtn) {
+      e.stopPropagation();
+      const id = String(wishBtn.dataset.wish);
+      const willLike = !wishlist.includes(id);
+      wishlist = willLike ? [...wishlist, id] : wishlist.filter(x => x !== id);
+      localStorage.setItem('mkym_wish', JSON.stringify(wishlist));
+      // Sync heart state across all copies of the same product (e.g. Trending + Catalog)
+      document.querySelectorAll(`[data-wish="${CSS.escape(id)}"]`).forEach(el => {
+        el.classList.toggle('liked', willLike);
+        el.textContent = willLike ? '♥' : '♡';
+      });
+      if (willLike) triggerHeartPop(wishBtn);
+      if (filter === 'wishlist') render();
+      return;
+    }
+
+    // Delegated Clothing Rack Quick Add
+    const quickCard = e.target.closest('[data-quick-add]');
+    if (quickCard && !e.target.closest('button')) {
+      openQuickAddSheet(quickCard.dataset.quickAdd);
+      return;
+    }
+
+    // Delegated Product Details Open for ALL product cards (including Today's Trend!)
+    const prodCard = e.target.closest('.product-card, .perfume-spotlight');
+    if (prodCard && !e.target.closest('button, a')) {
+      if (prodCard.closest('#trendingRail')?.dataset.justSwiped === '1') return;
+      if (prodCard.dataset.id) openDetail(prodCard.dataset.id);
+      return;
+    }
+
     if (e.target.closest('[data-close="cartDrawer"]') || e.target === $('#drawerShade')) {
       closeCart();
       return;
@@ -1575,7 +1705,11 @@ function initBackExitGuard() {
     if (modalOpen) {
       clearInterval(upsellTimerInterval);
       $('#modal').classList.add('hidden');
-      history.pushState({ mkymGuard: true }, '', location.href);
+      closeCart();
+      // If we popped off mkymCheckout, we are already cleanly back on mkymGuard (main storefront)
+      if (!history.state || !history.state.mkymGuard) {
+        history.pushState({ mkymGuard: true }, '', location.href);
+      }
       return;
     }
     if (cartOpen) {

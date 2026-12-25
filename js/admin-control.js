@@ -721,3 +721,71 @@ export function renderBotTrainingView(box, cfg, notify, onSaved) {
 
   paint();
 }
+
+export function renderShowcaseView(box, cfg, products, notify, onSaved) {
+  const sc = cfg.showcase || DEFAULT_SITE_CONFIG.showcase || {};
+  const rackSet = new Set((Array.isArray(sc.rackProductIds) ? sc.rackProductIds : []).map(String));
+  const upsellIds = Array.isArray(sc.upsellProductIds) ? sc.upsellProductIds.map(String) : [];
+  const opts = (selectedId) =>
+    `<option value="">— اختيار تلقائي ذكي —</option>` +
+    products.slice(0, 300).map(p =>
+      `<option value="${esc(p.id)}" ${String(selectedId || '') === String(p.id) ? 'selected' : ''}>${esc(p.name)} (${Number(p.price || 0).toLocaleString('en-US')} ر.ي)</option>`
+    ).join('');
+
+  box.innerHTML = `
+    <form id="showcaseForm">
+      <div class="cfg-section">
+        <h3>أفخم عطر (Luxury Perfume Spotlight)</h3>
+        <small style="color:var(--muted)">اختر المنتج المستقل الذي يظهر في بطاقة العرض الفاخرة. إذا تُرك على "اختيار تلقائي" يعرض المتجر أول عطر متوفر.</small>
+        <div class="cfg-grid">
+          <label class="cfg-field">منتج أفخم عطر
+            <select name="luxuryPerfumeId">${opts(sc.luxuryPerfumeId)}</select>
+          </label>
+          <label class="cfg-field">نص الشارة العلوية
+            <input name="luxuryPerfumeLabel" value="${esc(sc.luxuryPerfumeLabel || '★ أفخم عطر · SPOTLIGHT')}">
+          </label>
+        </div>
+      </div>
+
+      <div class="cfg-section">
+        <h3>المنتجات الـ 3 المقترحة عند إتمام الشراء (Checkout Upsell)</h3>
+        <small style="color:var(--muted)">حدّد حتى 3 منتجات تظهر للعميل بخصم فوري في شبكة مدمجة (2 في الصف على الموبايل). إذا لم تحدد يختار النظام تلقائياً 3 منتجات متوفرة.</small>
+        <div class="cfg-grid">
+          <label class="cfg-field">المنتج المقترح #1<select name="upsell_1">${opts(upsellIds[0])}</select></label>
+          <label class="cfg-field">المنتج المقترح #2<select name="upsell_2">${opts(upsellIds[1])}</select></label>
+          <label class="cfg-field">المنتج المقترح #3<select name="upsell_3">${opts(upsellIds[2])}</select></label>
+        </div>
+      </div>
+
+      <div class="cfg-section">
+        <h3>رف الأزياء المختار (Featured Fashion Shelf)</h3>
+        <small style="color:var(--muted)">اختر المنتجات التي تظهر في رف الأزياء الأفقي. إذا لم تحدد أي منتج، يعرض المتجر منتجات الملابس تلقائياً.</small>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;max-height:260px;overflow:auto;padding:4px;border:1px solid var(--line);border-radius:10px">
+          ${products.slice(0, 220).map(p => `
+            <label class="switch-row" style="font-size:12px;padding:6px 8px">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name)}</span>
+              <input type="checkbox" name="rack_id" value="${esc(p.id)}" ${rackSet.has(String(p.id)) ? 'checked' : ''}>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+
+      <button type="submit" class="gold-btn full">حفظ اختيارات العرض المميزة في Supabase</button>
+    </form>
+  `;
+
+  box.querySelector('#showcaseForm').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const next = JSON.parse(JSON.stringify(cfg));
+    next.showcase = {
+      luxuryPerfumeId: String(fd.get('luxuryPerfumeId') || '').trim(),
+      luxuryPerfumeLabel: String(fd.get('luxuryPerfumeLabel') || '★ أفخم عطر · SPOTLIGHT').trim(),
+      rackProductIds: fd.getAll('rack_id').map(String),
+      upsellProductIds: [fd.get('upsell_1'), fd.get('upsell_2'), fd.get('upsell_3')].map(v => String(v || '').trim()).filter(Boolean)
+    };
+    const res = await saveSiteConfig(next);
+    onSaved(res.config);
+    notify(res.savedRemote ? 'تم حفظ اختيارات أفخم عطر ورف الأزياء والـ Upsell في Supabase!' : 'تم الحفظ بنجاح.', 'ok');
+  };
+}

@@ -131,6 +131,12 @@ export const DEFAULT_SITE_CONFIG = {
       { id: 'faq_3', q: 'كيف أطلب عبر واتساب؟', a: 'أضف منتجاتك للسلة ثم اضغط إتمام الطلب لإصدار الفاتورة وإرفاق السند وإرسالها مباشرة إلى واتساب: 967776676326.', active: true }
     ]
   },
+  showcase: {
+    luxuryPerfumeId: '', // Admin-selected product ID for "أفخم عطر" (falls back to auto perfume if empty)
+    luxuryPerfumeLabel: '★ أفخم عطر · SPOTLIGHT',
+    rackProductIds: [], // Admin-selected product IDs for Featured Fashion Shelf (falls back to auto clothing if empty)
+    upsellProductIds: [] // Admin-selected up to 3 product IDs for checkout upsell (falls back to first 3 in-stock not in cart)
+  },
   bundles: {
     enabled: true,
     items: []
